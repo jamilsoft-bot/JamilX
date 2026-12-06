@@ -39,14 +39,14 @@
     <section class="mt-10 grid gap-6 lg:grid-cols-2">
       <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
         <h2 class="text-lg font-semibold text-white">Class-Based Action</h2>
-        <pre class="mt-4 overflow-hidden rounded-xl bg-slate-950 p-4 text-xs text-slate-200"><code>class apihome extends JX_Action implements JX_ActionI
+        <pre class="mt-4 overflow-hidden rounded-xl bg-slate-950 p-4 text-xs text-slate-200"><code>class Products extends JX_Action implements JX_ActionI
 {
     public function getAction()
     {
-        include "containers/api/api.php";
+        // Handle the requested application action.
     }
 }</code></pre>
-        <p class="mt-3 text-sm text-slate-300">Place the file in <code class="text-indigo-200">actions/apihome.php</code> and invoke it from a Service.</p>
+        <p class="mt-3 text-sm text-slate-300">Place the class in the <code class="text-indigo-200">actions/</code> directory and invoke it from a Service.</p>
       </div>
       <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
         <h2 class="text-lg font-semibold text-white">Invocation Example</h2>
@@ -59,7 +59,7 @@ $action->getAction();</code></pre>
     <section class="mt-10 grid gap-6 lg:grid-cols-3">
       <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
         <h3 class="text-lg font-semibold text-white">Usage Patterns</h3>
-        <p class="mt-2 text-sm text-slate-300">Most Actions are class-based. API routes like <code class="text-indigo-200">/api/v1/apihome</code> resolve to an Action class and call <code class="text-indigo-200">getApi()</code> when present.</p>
+        <p class="mt-2 text-sm text-slate-300">Most Actions are class-based. API-enabled Actions can expose a <code class="text-indigo-200">getApi()</code> method. The central API service dispatches requests to those handlers.</p>
       </div>
       <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
         <h3 class="text-lg font-semibold text-white">Container-Friendly</h3>
