@@ -64,10 +64,7 @@
 
         <section>
             <h2 class="text-2xl font-semibold text-blue-700">Example cURL</h2>
-            <pre class="mt-3 rounded-xl bg-slate-900 p-4 text-sm text-blue-100 overflow-auto">curl -H "X-API-Key: YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"title":"First note","body":"Hello world"}' \
-  https://your-domain.com/api/v1/notes</pre>
+            <pre class="mt-3 rounded-xl bg-slate-900 p-4 text-sm text-blue-100 overflow-auto">curl -H "X-API-Key: YOUR_API_KEY" https://your-domain.com/api/v1/health</pre>
         </section>
     </div>
 </body>
