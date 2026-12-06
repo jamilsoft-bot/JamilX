@@ -1,2 +1,0 @@
-<?php
-filemanager_index();
