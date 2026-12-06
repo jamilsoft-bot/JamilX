@@ -48,41 +48,6 @@
                     </div>
                     <p class="mt-2 text-sm text-slate-600">Check service status.</p>
                 </div>
-                <div class="rounded-xl border border-blue-100 p-4">
-                    <div class="flex flex-wrap items-center gap-3">
-                        <span class="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700">GET</span>
-                        <code class="text-sm">/api/v1/notes</code>
-                    </div>
-                    <p class="mt-2 text-sm text-slate-600">List sample notes.</p>
-                </div>
-                <div class="rounded-xl border border-blue-100 p-4">
-                    <div class="flex flex-wrap items-center gap-3">
-                        <span class="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700">POST</span>
-                        <code class="text-sm">/api/v1/notes</code>
-                    </div>
-                    <p class="mt-2 text-sm text-slate-600">Create a note (title + body required).</p>
-                </div>
-                <div class="rounded-xl border border-blue-100 p-4">
-                    <div class="flex flex-wrap items-center gap-3">
-                        <span class="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700">GET</span>
-                        <code class="text-sm">/api/v1/notes/{id}</code>
-                    </div>
-                    <p class="mt-2 text-sm text-slate-600">Fetch a single note.</p>
-                </div>
-                <div class="rounded-xl border border-blue-100 p-4">
-                    <div class="flex flex-wrap items-center gap-3">
-                        <span class="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700">PUT/PATCH</span>
-                        <code class="text-sm">/api/v1/notes/{id}</code>
-                    </div>
-                    <p class="mt-2 text-sm text-slate-600">Update a note.</p>
-                </div>
-                <div class="rounded-xl border border-blue-100 p-4">
-                    <div class="flex flex-wrap items-center gap-3">
-                        <span class="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700">DELETE</span>
-                        <code class="text-sm">/api/v1/notes/{id}</code>
-                    </div>
-                    <p class="mt-2 text-sm text-slate-600">Delete a note.</p>
-                </div>
             </div>
         </section>
 
@@ -90,7 +55,7 @@
             <h2 class="text-2xl font-semibold text-blue-700">Response Envelope</h2>
             <pre class="mt-3 rounded-xl bg-slate-900 p-4 text-sm text-blue-100 overflow-auto">{
   "success": true,
-  "message": "Notes retrieved.",
+  "message": "Request successful.",
   "data": [],
   "errors": [],
   "meta": { "total": 0 }
