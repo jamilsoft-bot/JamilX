@@ -77,7 +77,7 @@ JamilX also supports **Apps**, which are modular packages loaded from `Apps/<app
 | `database/` | Migrations, seeders, SQL |
 | `docs/` | Static HTML documentation site |
 | `logs/` | Error log output |
-| `data/` | Runtime storage (lock, API data, etc.) |
+| `data/` | Runtime storage (lock files and other application data) |
 
 <!-- Source: repository tree, index.php, init.php, services/, actions/, containers/, prototypes/. -->
 
@@ -135,17 +135,17 @@ class Billing extends JX_Serivce implements JX_service
 **Where it lives:** `actions/`  
 **Minimal example:**
 ```php
-class apihome extends JX_Action implements JX_ActionI
+class Products extends JX_Action implements JX_ActionI
 {
     public function getAction()
     {
-        include "containers/api/api.php";
+        // Handle the requested application action.
     }
 }
 ```
 **How to run/test:** Trigger via a Service method or container that calls `$action->getAction()`.
 
-<!-- Source: core/base/core-classes.php, actions/apihome.php. -->
+<!-- Source: core/base/core-classes.php. -->
 
 ### Container
 
@@ -246,11 +246,11 @@ Source: .htaccess, console/commands/JX_CommandDoctor.php.
 
 ## 13) API Service
 
-- `/api` serves an API management UI and documentation.
-- `/api/v1` enforces API keys and responds with a JSON envelope.
-- `/api/v1/health` returns a health payload for monitoring.
+- `services/api.php` is the single entry point for JSON API requests.
+- `/api/v1` is the current API version; API-enabled Action classes expose `getApi()` for dispatch.
+- `/api/v1/health` returns a health payload without requiring an API key.
 
-<!-- Source: services/api.php, containers/api/api.php. -->
+<!-- Source: services/api.php, core/classes/api-class.php. -->
 
 ## 14) Documentation
 
