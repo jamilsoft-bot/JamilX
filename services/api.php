@@ -1,10 +1,7 @@
 <?php
  
 /**
- * API service entry and management UI.
- *
- * api: handles JSON API requests under /api.
- * apiservice: provides the UI for managing API operations.
+ * Central JSON API entry service.
  */
 class api extends JX_Serivce implements JX_service
 {
@@ -29,7 +26,11 @@ class api extends JX_Serivce implements JX_service
 
         $version = $paths[1] ?? null;
         if ($version === null || $version === '') {
-            $this->renderDocs();
+            $this->respond(200, true, 'JamilX API service is running.', [
+                'service' => 'api',
+                'version' => 'v1',
+                'health' => '/api/v1/health',
+            ]);
             return;
         }
 
@@ -39,7 +40,6 @@ class api extends JX_Serivce implements JX_service
         }
 
         $resource = $paths[2] ?? null;
-        $resourceId = $paths[3] ?? null;
 
         if ($resource == 'health') {
             $this->respond(200, true, 'Service healthy.', [
@@ -51,23 +51,17 @@ class api extends JX_Serivce implements JX_service
         } else if (!$this->authorizeRequest()) {
             return;
         } else {
-            // $act = is_null($Url->get('action')) ? "apihome" : $Url->get('action');
-            if (class_exists($resource)) {
+            if (is_string($resource) && $resource !== '' && class_exists($resource)) {
                 $action = new $resource();
-
-                $action->getApi();
+                if (method_exists($action, 'getApi')) {
+                    $action->getApi();
+                } else {
+                    $this->respond(405, false, 'This Action does not expose an API handler.', null, ['resource' => 'getApi() is required.']);
+                }
             } else {
                 $this->respond(404, false, 'Endpoint not found.', null, ['resource' => 'Unknown endpoint.']);
             }
         }
-    }
-
-    /**
-     * UI documentation for the API service.
-     */
-    private function renderDocs()
-    {
-        include 'containers/api/api.php';
     }
 
     /**
@@ -295,19 +289,5 @@ class api extends JX_Serivce implements JX_service
         }
 
         return $default;
-    }
-}
-
-// UI interface to manage User API operations, such as creating the API key, etc.
-class apiservice extends JX_Serivce implements JX_service
-{
-    public function __construct()
-    {
-        $this->setTitle('API Management');
-    }
-
-    public function main()
-    {
-        include 'containers/api/manage.php';
     }
 }
