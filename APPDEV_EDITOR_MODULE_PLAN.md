@@ -34,15 +34,7 @@ Build a production-ready **App Development Code Editor module** inside the exist
 **Implication for module:**
 - We should avoid introducing a parallel architecture; instead extend `appdev` with a dedicated `editor` action and page.
 
-### 3) Existing FileManager already solves many hard backend problems
-- `services/filemanager.php` has action map dispatch and supports route-to-action adaptation.
-- `actions/filemanager.php` exposes browse/search/upload/move/copy/delete/download/preview and JSON APIs.
-- `prototypes/filemanager.php` already handles path normalization, directory traversal protection, scope roots, extension/mime allow-list logic.
-
-**Implication for module:**
-- The editor module should **reuse FileManager security and path helpers** instead of rolling its own filesystem logic.
-
-### 4) App metadata and scaffolding exist
+### 3) App metadata and scaffolding exist
 - `core/classes/apps-class.php` loads app metadata from `Apps/<name>/conf.json` and install status.
 - `core/classes/app-data-class.php` already scaffolds app directory structures and starter files.
 
