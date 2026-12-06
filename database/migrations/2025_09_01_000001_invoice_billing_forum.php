@@ -1,75 +1,6 @@
 <?php 
 return [
     'up' => [
-        "CREATE TABLE IF NOT EXISTS `invoice_clients` (
-            `id` INT AUTO_INCREMENT PRIMARY KEY,
-            `user_id` INT NULL,
-            `name` VARCHAR(150) NOT NULL,
-            `company` VARCHAR(150) NULL,
-            `email` VARCHAR(150) NULL,
-            `phone` VARCHAR(50) NULL,
-            `address` TEXT NULL,
-            `created_at` DATETIME NOT NULL,
-            `updated_at` DATETIME NOT NULL,
-            `deleted_at` DATETIME NULL,
-            INDEX (`user_id`),
-            INDEX (`email`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS `invoice_settings` (
-            `id` INT AUTO_INCREMENT PRIMARY KEY,
-            `prefix` VARCHAR(20) NOT NULL,
-            `next_number` INT NOT NULL,
-            `created_at` DATETIME NOT NULL,
-            `updated_at` DATETIME NOT NULL
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS `invoices` (
-            `id` INT AUTO_INCREMENT PRIMARY KEY,
-            `client_id` INT NOT NULL,
-            `invoice_number` VARCHAR(50) NOT NULL,
-            `status` VARCHAR(30) NOT NULL,
-            `issue_date` DATE NOT NULL,
-            `due_date` DATE NULL,
-            `subtotal` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `tax_total` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `discount_total` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `total` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `amount_paid` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `balance_due` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `notes` TEXT NULL,
-            `created_by` INT NOT NULL,
-            `created_at` DATETIME NOT NULL,
-            `updated_at` DATETIME NOT NULL,
-            `deleted_at` DATETIME NULL,
-            INDEX (`client_id`),
-            INDEX (`status`),
-            INDEX (`invoice_number`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS `invoice_items` (
-            `id` INT AUTO_INCREMENT PRIMARY KEY,
-            `invoice_id` INT NOT NULL,
-            `description` VARCHAR(255) NOT NULL,
-            `quantity` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `unit_price` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `discount` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `tax` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `line_total` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `created_at` DATETIME NOT NULL,
-            INDEX (`invoice_id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS `payments` (
-            `id` INT AUTO_INCREMENT PRIMARY KEY,
-            `invoice_id` INT NOT NULL,
-            `amount` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `method` VARCHAR(50) NOT NULL,
-            `notes` TEXT NULL,
-            `refunded_amount` DECIMAL(12,2) NOT NULL DEFAULT 0,
-            `refund_notes` TEXT NULL,
-            `refunded_at` DATETIME NULL,
-            `created_by` INT NOT NULL,
-            `created_at` DATETIME NOT NULL,
-            INDEX (`invoice_id`),
-            INDEX (`method`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS `forum_categories` (
             `id` INT AUTO_INCREMENT PRIMARY KEY,
             `name` VARCHAR(150) NOT NULL,
@@ -123,10 +54,5 @@ return [
         "DROP TABLE IF EXISTS `forum_posts`",
         "DROP TABLE IF EXISTS `forum_topics`",
         "DROP TABLE IF EXISTS `forum_categories`",
-        "DROP TABLE IF EXISTS `payments`",
-        "DROP TABLE IF EXISTS `invoice_items`",
-        "DROP TABLE IF EXISTS `invoices`",
-        "DROP TABLE IF EXISTS `invoice_settings`",
-        "DROP TABLE IF EXISTS `invoice_clients`",
     ],
 ];
