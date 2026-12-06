@@ -86,10 +86,7 @@ function dashboardIconClass($actionName, $currentAction)
                 <i class="fas fa-user mr-3 text-slate-400"></i>
                 Profile
             </a>
-            <a href="apiservice" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
-                <i class="fas fa-plug mr-3 text-slate-400"></i>
-                API Service
-            </a>
+
             <a href="invoice" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
                 <i class="fas fa-file-invoice-dollar mr-3 text-slate-400"></i>
                 Invoice
