@@ -8,6 +8,7 @@
 
 function JX_fs($root = null, $maxReadBytes = null)
 {
+    global $JX_FileSystem;
     static $default = null;
 
     if ($root !== null || $maxReadBytes !== null) {
@@ -18,7 +19,12 @@ function JX_fs($root = null, $maxReadBytes = null)
     }
 
     if ($default === null) {
-        $default = new JX_FileSystem();
+        if (isset($JX_FileSystem) && $JX_FileSystem instanceof JX_FileSystem) {
+            $default = $JX_FileSystem;
+        } else {
+            $default = new JX_FileSystem();
+            $JX_FileSystem = $default;
+        }
     }
 
     return $default;
