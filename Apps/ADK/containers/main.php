@@ -11,7 +11,7 @@ $faqs = ADKShowcase::faqs();
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>ADK - Application Development Kit</title>
+        <title>ADK - Application Development Kit </title>
         <script src="assets/tailwindcss.js"></script>
     </head>
     <body class="bg-slate-950 text-slate-100">
