@@ -618,11 +618,40 @@ function appdev_editor_generate_component(string $app, string $type, string $nam
     }
     $description = substr($description, 0, 240);
 
-    $appRoot = 'Apps/' . $app;
     $category = $categories[$type];
     $fileName = $baseName . '.php';
-    $relative = $appRoot . '/' . $category . '/' . $fileName;
+    $projectRoot = realpath(dirname(__DIR__));
+    if ($projectRoot === false) {
+        return ['success' => false, 'error' => 'Invalid project directory.'];
+    }
 
+    $appsDirectory = $projectRoot . DIRECTORY_SEPARATOR . 'Apps';
+    if (is_link($appsDirectory)) {
+        return ['success' => false, 'error' => 'App directory cannot be a symbolic link.'];
+    }
+    $appsReal = realpath($appsDirectory);
+    if ($appsReal === false || !is_dir($appsReal) || !appdev_editor_path_is_within($projectRoot, $appsReal)) {
+        return ['success' => false, 'error' => 'Apps directory is not accessible.'];
+    }
+
+    $appDirectory = $appsReal . DIRECTORY_SEPARATOR . $app;
+    if (is_link($appDirectory)) {
+        return ['success' => false, 'error' => 'App directory cannot be a symbolic link.'];
+    }
+    $appReal = realpath($appDirectory);
+    if ($appReal === false || !is_dir($appReal) || !appdev_editor_path_is_within($appsReal, $appReal)) {
+        return ['success' => false, 'error' => 'Selected app directory does not exist.'];
+    }
+
+    $categoryDirectory = $appReal . DIRECTORY_SEPARATOR . $category;
+    if (is_link($categoryDirectory)) {
+        return ['success' => false, 'error' => 'Component directory cannot be a symbolic link.'];
+    }
+    if (!is_dir($categoryDirectory) && !mkdir($categoryDirectory, 0775)) {
+        return ['success' => false, 'error' => 'Unable to create app component directory.'];
+    }
+
+    $relative = 'Apps/' . $app . '/' . $category . '/' . $fileName;
     [$base, $target, $error] = appdev_editor_resolve_path('app', $category, $app, $fileName);
     if ($error !== null) {
         return ['success' => false, 'error' => $error];
@@ -664,7 +693,6 @@ function appdev_editor_generate_component(string $app, string $type, string $nam
         'type' => $type,
         'app' => $app,
         'path' => $fileName,
-        'content' => $content,
     ];
     appdev_editor_audit('generate-' . $type, 'app', $category, $app, $relative, $result);
     return $result;
