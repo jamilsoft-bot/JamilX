@@ -580,3 +580,92 @@ function appdev_editor_delete(string $scope, string $category, ?string $app, str
 
     return ['success' => true];
 }
+
+
+/**
+ * Generate one App-scoped framework component using the existing JamilX
+ * CLI stub conventions.
+ */
+function appdev_editor_generate_component(string $app, string $type, string $name, string $description = ''): array
+{
+    $app = trim($app);
+    $type = strtolower(trim($type));
+    $name = trim($name);
+
+    if ($app === '' || !preg_match('/^[A-Za-z0-9_-]+$/', $app)) {
+        return ['success' => false, 'error' => 'Select a valid app.'];
+    }
+
+    $categories = [
+        'action' => 'actions',
+        'prototype' => 'prototypes',
+        'service' => 'services',
+        'container' => 'containers',
+    ];
+    if (!isset($categories[$type])) {
+        return ['success' => false, 'error' => 'Unknown generator type.'];
+    }
+
+    if (!preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/', $name)) {
+        return ['success' => false, 'error' => 'Name must start with a letter and contain only letters, numbers, underscores or hyphens.'];
+    }
+
+    $baseName = strtolower(preg_replace('/[^A-Za-z0-9]+/', '-', $name));
+    $className = str_replace(' ', '', ucwords(str_replace(['-', '_'], ' ', $name)));
+    $description = trim($description);
+    if ($description === '') {
+        $description = $className . ' component.';
+    }
+    $description = substr($description, 0, 240);
+
+    $appRoot = 'Apps/' . $app;
+    $category = $categories[$type];
+    $fileName = $baseName . '.php';
+    $relative = $appRoot . '/' . $category . '/' . $fileName;
+
+    [$base, $target, $error] = appdev_editor_resolve_path('app', $category, $app, $fileName);
+    if ($error !== null) {
+        return ['success' => false, 'error' => $error];
+    }
+    if (file_exists($target) || is_link($target)) {
+        return ['success' => false, 'error' => 'A component with this name already exists.'];
+    }
+
+    $safeDescription = str_replace(['\\', '*/', "\r", "\n"], ['', '* /', ' ', ' '], $description);
+    $safeName = var_export($className, true);
+    $safeDescriptionValue = var_export($description, true);
+
+    switch ($type) {
+        case 'action':
+            $content = "<?php\n/**\n * {$safeDescription}\n */\nclass {$className} extends JX_Action implements JX_ActionI\n{\n    public function getAction()\n    {\n        include \"Apps/{$app}/containers/{$baseName}.php\";\n    }\n}\n";
+            break;
+        case 'service':
+            $content = "<?php\n/**\n * {$safeDescription}\n */\nclass {$className} extends JX_Serivce implements JX_service\n{\n    public function main()\n    {\n        include \"Apps/{$app}/containers/{$baseName}.php\";\n    }\n}\n";
+            break;
+        case 'prototype':
+            $content = "<?php\n/**\n * {$safeDescription}\n */\nreturn [\n    'name' => {$safeName},\n    'description' => {$safeDescriptionValue},\n];\n";
+            break;
+        case 'container':
+            $title = htmlspecialchars($className, ENT_QUOTES, 'UTF-8');
+            $content = "<?php\n/**\n * {$safeDescription}\n */\n?>\n<div class=\"app-{$baseName}\">\n    <h1>{$title}</h1>\n    <p>Build your app view here.</p>\n</div>\n";
+            break;
+    }
+
+    if (strlen($content) > appdev_editor_max_file_bytes()) {
+        return ['success' => false, 'error' => 'Generated content exceeds the editor size limit.'];
+    }
+
+    if (file_put_contents($target, $content, LOCK_EX) === false) {
+        return ['success' => false, 'error' => 'Unable to write generated component.'];
+    }
+
+    $result = [
+        'success' => true,
+        'type' => $type,
+        'app' => $app,
+        'path' => $fileName,
+        'content' => $content,
+    ];
+    appdev_editor_audit('generate-' . $type, 'app', $category, $app, $relative, $result);
+    return $result;
+}
