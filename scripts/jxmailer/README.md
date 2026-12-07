@@ -105,7 +105,7 @@ try {
 
 fetchMessage() returns the complete raw RFC 5322/MIME source, normalized decoded headers, decoded text and HTML bodies, and attachment records (filename, MIME type, binary content, and byte size). It also returns the message identifier, UID mode, mailbox, and source size.
 
-Mailbox operations include listMailboxes(), selectMailbox(), search(), fetchMessage(), setSeen(), delete(), expunge(), closeMailbox(), and logout(). delete() only marks a message deleted; expunge() permanently removes messages marked deleted in the selected mailbox.
+Mailbox operations include listMailboxes(), selectMailbox(), search(), fetchMessage(), setSeen(), delete(), expunge(), closeMailbox(), and logout(). closeMailbox() uses IMAP UNSELECT to leave the mailbox without expunging; the server must support UNSELECT. delete() only marks a message deleted; expunge() permanently removes messages marked deleted in the selected mailbox.
 
 Use TLS or STARTTLS for real accounts. The none mode should only be used on trusted test networks. Attachment bytes are returned in memory; callers should enforce storage and size policies when processing untrusted mail.
 
