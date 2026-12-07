@@ -300,9 +300,33 @@ class JX_FileSystem
                 unlink($temporary);
                 throw new RuntimeException('Target file is not writable.');
             }
-            if (!rename($temporary, $absolute)) {
+
+            // Windows does not consistently allow rename() over an existing file.
+            // Move the old file aside first and restore it if the replacement fails.
+            if (file_exists($absolute)) {
+                $backup = tempnam($directory, '.jx-backup-');
+                if ($backup === false) {
+                    unlink($temporary);
+                    throw new RuntimeException('Unable to allocate a replacement backup.');
+                }
+                unlink($backup);
+
+                if (!rename($absolute, $backup)) {
+                    unlink($temporary);
+                    throw new RuntimeException('Unable to prepare target file for replacement.');
+                }
+
+                if (!rename($temporary, $absolute)) {
+                    rename($backup, $absolute);
+                    if (is_file($temporary)) {
+                        unlink($temporary);
+                    }
+                    throw new RuntimeException('Unable to replace target file.');
+                }
+                unlink($backup);
+            } elseif (!rename($temporary, $absolute)) {
                 unlink($temporary);
-                throw new RuntimeException('Unable to replace target file.');
+                throw new RuntimeException('Unable to write target file.');
             }
         }
 
