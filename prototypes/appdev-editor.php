@@ -166,9 +166,23 @@ function appdev_editor_resolve_base(string $scope, string $category, ?string $ap
     return [null, 'Invalid scope.'];
 }
 
+function appdev_editor_normalize_filesystem_path(string $path): string
+{
+    return str_replace(['/', '\\\\'], DIRECTORY_SEPARATOR, $path);
+}
+
 function appdev_editor_path_is_within(string $base, string $path): bool
 {
-    $base = rtrim($base, DIRECTORY_SEPARATOR);
+    $base = rtrim(appdev_editor_normalize_filesystem_path($base), DIRECTORY_SEPARATOR);
+    $path = appdev_editor_normalize_filesystem_path($path);
+
+    // Windows filesystems are case-insensitive by default. Normalize case
+    // for comparisons while retaining the original path for filesystem calls.
+    if (DIRECTORY_SEPARATOR === '\\\\') {
+        $base = strtolower($base);
+        $path = strtolower($path);
+    }
+
     return $path === $base || strpos($path, $base . DIRECTORY_SEPARATOR) === 0;
 }
 
@@ -185,7 +199,13 @@ function appdev_editor_resolve_path(string $scope, string $category, ?string $ap
     }
 
     $projectRootReal = realpath(dirname(__DIR__));
-    if ($projectRootReal === false || !appdev_editor_path_is_within($projectRootReal, $base)) {
+    if ($projectRootReal === false) {
+        return [null, null, 'Invalid editor base directory.'];
+    }
+
+    $projectRootReal = appdev_editor_normalize_filesystem_path($projectRootReal);
+    $base = appdev_editor_normalize_filesystem_path($base);
+    if (!appdev_editor_path_is_within($projectRootReal, $base)) {
         return [null, null, 'Invalid editor base directory.'];
     }
 
