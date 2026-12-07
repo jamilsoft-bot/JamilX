@@ -10,7 +10,7 @@ JXMailer is an extension for JamilX, not a separate product or framework subsyst
 
 **Planned extension entry point:** `scripts/jxmailer/jxmailer.php`
 
-**Current status:** Milestones 1 and 2 have initial implementations committed: configuration, message composition, address validation, MIME generation, and SMTP delivery (EHLO, STARTTLS/implicit TLS, AUTH PLAIN/LOGIN, envelope handling, DATA, and cleanup). Runtime verification, automated tests, independent MIME parsing, and controlled delivery remain outstanding.
+**Current status:** Initial implementations are committed for SMTP sending and IMAP receiving, including message composition, MIME generation/parsing, mailbox listing/selection, search, message retrieval, seen flags, and deletion/expunge. Runtime verification, automated tests, independent MIME parsing, and controlled send/receive tests remain outstanding.
 
 ## 2. Design principles
 
@@ -65,21 +65,24 @@ The entry point should load the required source files with `require_once` and pa
 ### Included
 
 1. SMTP delivery.
-2. SMTP server configuration: host, port, security mode, credentials, timeout, and sender identity.
-3. Plain-text and HTML message bodies.
-4. To, CC, BCC, and Reply-To recipients.
-5. Multiple recipients.
-6. UTF-8 subjects and display names with safe MIME header encoding.
-7. MIME multipart/alternative for text and HTML bodies.
-8. File attachments with validated filenames, MIME type, and base64 transfer encoding.
-9. SMTP authentication using supported mechanisms negotiated with the server.
-10. STARTTLS and implicit TLS.
-11. Structured success/failure results and exceptions.
-12. Optional, redacted diagnostic logging controlled by the caller.
+2. IMAP mailbox access and message retrieval.
+3. SMTP server configuration: host, port, security mode, credentials, timeout, and sender identity.
+4. Plain-text and HTML message bodies.
+5. To, CC, BCC, and Reply-To recipients.
+6. Multiple recipients.
+7. UTF-8 subjects and display names with safe MIME header encoding.
+8. MIME multipart/alternative for text and HTML bodies.
+9. File attachments with validated filenames, MIME type, and base64 transfer encoding.
+10. SMTP authentication using supported mechanisms negotiated with the server.
+11. STARTTLS and implicit TLS.
+12. IMAP over TLS/STARTTLS, mailbox listing and selection, UID search/fetch, seen flags, deletion, and expunge.
+13. Decode common MIME text/HTML bodies and attachments from retrieved messages.
+14. Structured success/failure results and exceptions.
+15. Optional, redacted diagnostic logging controlled by the caller.
 
 ### Explicitly out of scope for the first release
 
-- POP3 or IMAP inbox access.
+- POP3 inbox access (IMAP is now included).
 - Reading, searching, or deleting mailbox messages.
 - A built-in email queue or background worker.
 - Automatic retry after uncertain delivery outcomes.
@@ -227,7 +230,7 @@ The implementation must define whether repeated `send()` calls resend the curren
 - The send operation reports success only after the server confirms acceptance of the DATA transaction.
 - The connection is closed cleanly, including after exceptions.
 
-## Phase 5 — Attachments, limits, and operational safety
+## Phase 5 — IMAP receiving\n\n**Implementation status:** Initial native-stream IMAP support is committed in `scripts/jxmailer/src/JXImapClient.php`, with common MIME parsing in `JXMimeParser.php`. It supports TLS/STARTTLS, LOGIN over encrypted connections, mailbox listing/selection, UID search/fetch, seen flags, delete marking, expunge, raw message retention, and common text/HTML/attachment extraction. This is not yet runtime-verified; provider compatibility and MIME edge cases remain to be tested.\n\n### Remaining verification\n\n- Validate tagged and multiline responses, literals, timeouts, disconnects, and server rejection paths against a mock IMAP server.\n- Test common provider mailbox naming and modified UTF-7 handling.\n- Test nested multipart/alternative and multipart/mixed messages, quoted-printable/base64 bodies, encoded headers, and binary attachments.\n- Confirm fetch does not mark messages read unless explicitly requested.\n- Confirm delete only marks messages and expunge is the explicit permanent-removal operation.\n\n## Phase 6 — Attachments, limits, and operational safety
 
 ### Work
 
@@ -246,7 +249,7 @@ The implementation must define whether repeated `send()` calls resend the curren
 - Diagnostics never include passwords or AUTH payloads.
 - Resource cleanup occurs after both successful and failed sends.
 
-## Phase 6 — Testing and compatibility
+## Phase 7 — Testing and compatibility
 
 ### Static checks
 
@@ -293,7 +296,7 @@ When a PHP execution environment is available:
 
 Static inspection must not be reported as runtime testing.
 
-## Phase 7 — Documentation and release
+## Phase 8 — Documentation and release
 
 Create `scripts/jxmailer/README.md` documenting:
 
