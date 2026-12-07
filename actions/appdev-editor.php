@@ -29,7 +29,8 @@ abstract class appdeveditorendpoint extends JX_Action implements JX_ActionI
         }
 
         $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
-        if (strpos($contentType, 'application/json') !== false) {
+        $looksLikeJson = in_array(substr(ltrim($body), 0, 1), ['{', '['], true);
+        if (strpos($contentType, 'application/json') !== false || $looksLikeJson) {
             $json = json_decode($body, true);
             if (json_last_error() !== JSON_ERROR_NONE || !is_array($json)) {
                 $this->invalidRequest = true;
