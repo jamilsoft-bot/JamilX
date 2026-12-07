@@ -72,7 +72,7 @@ class JX_FileSystem
         $root = $this->root;
         $candidate = rtrim($path, DIRECTORY_SEPARATOR);
 
-        if (DIRECTORY_SEPARATOR === '\\\\') {
+        if (DIRECTORY_SEPARATOR === '\\') {
             $root = strtolower($root);
             $candidate = strtolower($candidate);
         }
@@ -208,7 +208,7 @@ class JX_FileSystem
                 continue;
             }
 
-            $entryPath = ltrim($this->relativePath($item->getPathname()), '/');
+            $entryPath = str_replace(DIRECTORY_SEPARATOR, '/', substr($item->getPathname(), strlen($this->root) + 1));
             $isLink = $item->isLink();
             $isDirectory = !$isLink && $item->isDir();
             $isFile = !$isLink && $item->isFile();
@@ -371,7 +371,8 @@ class JX_FileSystem
                     throw new RuntimeException('Directory copy does not follow symbolic links.');
                 }
                 $childSource = $entry['path'];
-                $childDestination = trim($this->relativePath($to), '/') . '/' . $entry['name'];
+                $destinationRelative = trim($this->relativePath($to), '/');
+                $childDestination = $destinationRelative === '' ? $entry['name'] : $destinationRelative . '/' . $entry['name'];
                 $this->copy($childSource, $childDestination, $overwrite, true);
             }
             return $this->metadata($to);
@@ -629,4 +630,69 @@ class JX_FileSystem
             'used' => ($free === false || $total === false) ? null : $total - $free,
         ];
     }
+
+    // Framework-friendly aliases for common filesystem terminology.
+    public function fileExists($path)
+    {
+        return $this->isFile($path);
+    }
+
+    public function directoryExists($path)
+    {
+        return $this->isDirectory($path);
+    }
+
+    public function getContents($path, $maxBytes = null)
+    {
+        return $this->readFile($path, $maxBytes);
+    }
+
+    public function putContents($path, $contents, $overwrite = true, $createDirectories = false)
+    {
+        return $this->writeFile($path, $contents, $overwrite, $createDirectories);
+    }
+
+    public function makeDirectory($path, $recursive = true, $permissions = 0775)
+    {
+        return $this->createDirectory($path, $recursive, $permissions);
+    }
+
+    public function deleteDirectory($path, $recursive = false)
+    {
+        if (!$this->isDirectory($path)) {
+            throw new RuntimeException('Path is not a directory.');
+        }
+        return $this->delete($path, $recursive);
+    }
+
+    public function remove($path, $recursive = false)
+    {
+        return $this->delete($path, $recursive);
+    }
+
+    public function getSize($path)
+    {
+        return $this->size($path);
+    }
+
+    public function getExtension($path)
+    {
+        return $this->extension($path);
+    }
+
+    public function getMimeType($path)
+    {
+        return $this->mimeType($path);
+    }
+
+    public function getHash($path, $algorithm = 'sha256')
+    {
+        return $this->hash($path, $algorithm);
+    }
+
+    public function getDiskSpace()
+    {
+        return $this->diskSpace();
+    }
+
 }
