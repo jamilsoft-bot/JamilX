@@ -1,25 +1,77 @@
 <?php
 
-function appdev_editor_json(array $payload, int $status = 200): void
+/**
+ * Shared behavior for AppDev editor endpoint actions.
+ */
+abstract class appdeveditorendpoint extends JX_Action implements JX_ActionI
 {
-    http_response_code($status);
-    header('Content-Type: application/json');
-    echo json_encode($payload);
-}
+    protected function canAccess(): bool
+    {
+        if (appdev_editor_require_access()) {
+            return true;
+        }
 
-function appdev_editor_request_data(): array
-{
-    $body = file_get_contents('php://input');
-    if (!is_string($body) || trim($body) === '') {
-        return $_POST;
+        $this->respond([
+            'success' => false,
+            'error' => 'Access denied.',
+        ], http_response_code() ?: 403);
+
+        return false;
     }
 
-    $json = json_decode($body, true);
-    if (is_array($json)) {
-        return $json;
+    protected function requestData(): array
+    {
+        $body = file_get_contents('php://input');
+        if (!is_string($body) || trim($body) === '') {
+            return $_POST;
+        }
+
+        $json = json_decode($body, true);
+        return is_array($json) ? $json : $_POST;
     }
 
-    return $_POST;
+    protected function respond(array $payload, int $status = 200): void
+    {
+        http_response_code($status);
+        header('Content-Type: application/json');
+        echo json_encode($payload);
+    }
+
+    protected function context(array $data): array
+    {
+        global $Url;
+
+        $scope = strtolower((string) ($Url->get('scope') ?? ($data['scope'] ?? 'global')));
+        $category = strtolower((string) ($Url->get('category') ?? ($data['category'] ?? 'actions')));
+        $app = $Url->get('app') ?? ($data['app'] ?? null);
+
+        return [$scope, $category, is_string($app) ? $app : null];
+    }
+
+    protected function operationData(): array
+    {
+        global $Url;
+
+        $data = $this->requestData();
+        [$scope, $category, $app] = $this->context($data);
+
+        return [$data, $scope, $category, $app, $Url];
+    }
+
+    protected function requirePost(array $data): bool
+    {
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
+            $this->respond(['success' => false, 'error' => 'Method not allowed.'], 405);
+            return false;
+        }
+
+        if (!appdev_editor_verify_csrf((string) ($data['csrf'] ?? ''))) {
+            $this->respond(['success' => false, 'error' => 'Invalid CSRF token.'], 419);
+            return false;
+        }
+
+        return true;
+    }
 }
 
 class appdeveditor extends JX_Action implements JX_ActionI
@@ -36,7 +88,10 @@ class appdeveditor extends JX_Action implements JX_ActionI
     }
 }
 
-class appdeveditorapi extends JX_Action implements JX_ActionI
+/**
+ * API dispatcher. Each operation is handled by its own class-based action.
+ */
+class appdeveditorapi extends appdeveditorendpoint
 {
     public function __construct()
     {
@@ -47,97 +102,156 @@ class appdeveditorapi extends JX_Action implements JX_ActionI
     {
         global $Url;
 
-        if (!appdev_editor_require_access()) {
-            appdev_editor_json(['success' => false, 'error' => 'Access denied.'], http_response_code() ?: 403);
+        $operation = strtolower((string) ($Url->get('op') ?? ''));
+        $actions = [
+            'bootstrap' => appdeveditorbootstrap::class,
+            'list' => appdeveditorlist::class,
+            'read' => appdeveditorread::class,
+            'save' => appdeveditorsave::class,
+            'create' => appdeveditorcreate::class,
+            'rename' => appdeveditorrename::class,
+            'delete' => appdeveditordelete::class,
+        ];
+
+        if (!isset($actions[$operation])) {
+            $this->respond(['success' => false, 'error' => 'Unknown operation.'], 400);
             return;
         }
 
-        $op = strtolower((string) ($Url->get('op') ?? ''));
-        $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
-        $data = appdev_editor_request_data();
+        $action = new $actions[$operation]();
+        $action->getAction();
+    }
+}
 
-        $scope = strtolower((string) ($Url->get('scope') ?? ($data['scope'] ?? 'global')));
-        $category = strtolower((string) ($Url->get('category') ?? ($data['category'] ?? 'actions')));
-        $app = $Url->get('app') ?? ($data['app'] ?? null);
-
-        switch ($op) {
-            case 'bootstrap':
-                $categories = appdev_editor_categories();
-                $apps = appdev_editor_get_apps();
-                appdev_editor_json([
-                    'success' => true,
-                    'csrf' => appdev_editor_csrf_token(),
-                    'categories' => $categories,
-                    'apps' => $apps,
-                    'defaults' => [
-                        'scope' => 'global',
-                        'category' => 'actions',
-                        'path' => '',
-                    ],
-                ]);
-                return;
-
-            case 'list':
-                $path = (string) ($Url->get('path') ?? ($data['path'] ?? ''));
-                $result = appdev_editor_list_entries($scope, $category, is_string($app) ? $app : null, $path);
-                appdev_editor_json($result, $result['success'] ? 200 : 400);
-                return;
-
-            case 'read':
-                $path = (string) ($Url->get('path') ?? ($data['path'] ?? ''));
-                $result = appdev_editor_read_file($scope, $category, is_string($app) ? $app : null, $path);
-                appdev_editor_json($result, $result['success'] ? 200 : 400);
-                return;
-
-            case 'save':
-            case 'create':
-            case 'rename':
-            case 'delete':
-                if ($method !== 'POST') {
-                    appdev_editor_json(['success' => false, 'error' => 'Method not allowed.'], 405);
-                    return;
-                }
-
-                $csrf = (string) ($data['csrf'] ?? '');
-                if (!appdev_editor_verify_csrf($csrf)) {
-                    appdev_editor_json(['success' => false, 'error' => 'Invalid CSRF token.'], 419);
-                    return;
-                }
-
-                if ($op === 'save') {
-                    $path = (string) ($data['path'] ?? '');
-                    $content = (string) ($data['content'] ?? '');
-                    $result = appdev_editor_save_file($scope, $category, is_string($app) ? $app : null, $path, $content);
-                    appdev_editor_json($result, $result['success'] ? 200 : 400);
-                    return;
-                }
-
-                if ($op === 'create') {
-                    $path = (string) ($data['path'] ?? '');
-                    $name = (string) ($data['name'] ?? '');
-                    $kind = strtolower((string) ($data['kind'] ?? 'file'));
-                    $kind = $kind === 'dir' ? 'dir' : 'file';
-                    $result = appdev_editor_create($scope, $category, is_string($app) ? $app : null, $path, $name, $kind);
-                    appdev_editor_json($result, $result['success'] ? 200 : 400);
-                    return;
-                }
-
-                if ($op === 'rename') {
-                    $path = (string) ($data['path'] ?? '');
-                    $newName = (string) ($data['newName'] ?? '');
-                    $result = appdev_editor_rename($scope, $category, is_string($app) ? $app : null, $path, $newName);
-                    appdev_editor_json($result, $result['success'] ? 200 : 400);
-                    return;
-                }
-
-                $path = (string) ($data['path'] ?? '');
-                $result = appdev_editor_delete($scope, $category, is_string($app) ? $app : null, $path);
-                appdev_editor_json($result, $result['success'] ? 200 : 400);
-                return;
-
-            default:
-                appdev_editor_json(['success' => false, 'error' => 'Unknown operation.'], 400);
-                return;
+class appdeveditorbootstrap extends appdeveditorendpoint
+{
+    public function getAction()
+    {
+        if (!$this->canAccess()) {
+            return;
         }
+
+        $this->respond([
+            'success' => true,
+            'csrf' => appdev_editor_csrf_token(),
+            'categories' => appdev_editor_categories(),
+            'apps' => appdev_editor_get_apps(),
+            'defaults' => ['scope' => 'global', 'category' => 'actions', 'path' => ''],
+        ]);
+    }
+}
+
+class appdeveditorlist extends appdeveditorendpoint
+{
+    public function getAction()
+    {
+        if (!$this->canAccess()) {
+            return;
+        }
+
+        [$data, $scope, $category, $app, $Url] = $this->operationData();
+        $path = (string) ($Url->get('path') ?? ($data['path'] ?? ''));
+        $result = appdev_editor_list_entries($scope, $category, $app, $path);
+        $this->respond($result, $result['success'] ? 200 : 400);
+    }
+}
+
+class appdeveditorread extends appdeveditorendpoint
+{
+    public function getAction()
+    {
+        if (!$this->canAccess()) {
+            return;
+        }
+
+        [$data, $scope, $category, $app, $Url] = $this->operationData();
+        $path = (string) ($Url->get('path') ?? ($data['path'] ?? ''));
+        $result = appdev_editor_read_file($scope, $category, $app, $path);
+        $this->respond($result, $result['success'] ? 200 : 400);
+    }
+}
+
+class appdeveditorsave extends appdeveditorendpoint
+{
+    public function getAction()
+    {
+        $data = $this->requestData();
+        if (!$this->canAccess() || !$this->requirePost($data)) {
+            return;
+        }
+
+        [$scope, $category, $app] = $this->context($data);
+        $result = appdev_editor_save_file(
+            $scope,
+            $category,
+            $app,
+            (string) ($data['path'] ?? ''),
+            (string) ($data['content'] ?? '')
+        );
+        $this->respond($result, $result['success'] ? 200 : 400);
+    }
+}
+
+class appdeveditorcreate extends appdeveditorendpoint
+{
+    public function getAction()
+    {
+        $data = $this->requestData();
+        if (!$this->canAccess() || !$this->requirePost($data)) {
+            return;
+        }
+
+        [$scope, $category, $app] = $this->context($data);
+        $kind = strtolower((string) ($data['kind'] ?? 'file')) === 'dir' ? 'dir' : 'file';
+        $result = appdev_editor_create(
+            $scope,
+            $category,
+            $app,
+            (string) ($data['path'] ?? ''),
+            (string) ($data['name'] ?? ''),
+            $kind
+        );
+        $this->respond($result, $result['success'] ? 200 : 400);
+    }
+}
+
+class appdeveditorrename extends appdeveditorendpoint
+{
+    public function getAction()
+    {
+        $data = $this->requestData();
+        if (!$this->canAccess() || !$this->requirePost($data)) {
+            return;
+        }
+
+        [$scope, $category, $app] = $this->context($data);
+        $result = appdev_editor_rename(
+            $scope,
+            $category,
+            $app,
+            (string) ($data['path'] ?? ''),
+            (string) ($data['newName'] ?? '')
+        );
+        $this->respond($result, $result['success'] ? 200 : 400);
+    }
+}
+
+class appdeveditordelete extends appdeveditorendpoint
+{
+    public function getAction()
+    {
+        $data = $this->requestData();
+        if (!$this->canAccess() || !$this->requirePost($data)) {
+            return;
+        }
+
+        [$scope, $category, $app] = $this->context($data);
+        $result = appdev_editor_delete(
+            $scope,
+            $category,
+            $app,
+            (string) ($data['path'] ?? '')
+        );
+        $this->respond($result, $result['success'] ? 200 : 400);
     }
 }

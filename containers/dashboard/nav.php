@@ -44,19 +44,11 @@ function dashboardIconClass($actionName, $currentAction)
                 <i class="fas fa-user mr-3 text-slate-400"></i>
                 Profile
             </a>
-            <a href="invoice" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
-                <i class="fas fa-file-invoice-dollar mr-3 text-slate-400"></i>
-                Invoice
-            </a>
-            <a href="forum" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
+<a href="forum" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
                 <i class="fas fa-comments mr-3 text-slate-400"></i>
                 Forum
             </a>
-            <a href="filemanager" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
-                <i class="fas fa-folder-open mr-3 text-slate-400"></i>
-                File Manager
-            </a>
-            <a href="blog" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
+<a href="blog" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
                 <i class="fas fa-blog mr-3 text-slate-400"></i>
                 Blog
             </a>
@@ -64,11 +56,7 @@ function dashboardIconClass($actionName, $currentAction)
                 <i class="fas fa-code mr-3 text-slate-400"></i>
                 AppDev
             </a>
-            <a href="billing" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
-                <i class="fas fa-credit-card mr-3 text-slate-400"></i>
-                Billing
-            </a>
-        </div>
+</div>
     </nav>
 </div>
 
@@ -86,20 +74,11 @@ function dashboardIconClass($actionName, $currentAction)
                 <i class="fas fa-user mr-3 text-slate-400"></i>
                 Profile
             </a>
-
-            <a href="invoice" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
-                <i class="fas fa-file-invoice-dollar mr-3 text-slate-400"></i>
-                Invoice
-            </a>
-            <a href="forum" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
+<a href="forum" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
                 <i class="fas fa-comments mr-3 text-slate-400"></i>
                 Forum
             </a>
-            <a href="filemanager" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
-                <i class="fas fa-folder-open mr-3 text-slate-400"></i>
-                File Manager
-            </a>
-            <a href="blog" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
+<a href="blog" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
                 <i class="fas fa-blog mr-3 text-slate-400"></i>
                 Blog
             </a>
@@ -107,11 +86,7 @@ function dashboardIconClass($actionName, $currentAction)
                 <i class="fas fa-code mr-3 text-slate-400"></i>
                 AppDev
             </a>
-            <a href="billing" class="text-slate-700 hover:bg-slate-50 hover:text-slate-900 group flex items-center px-3 py-2 text-sm font-medium rounded-md w-full">
-                <i class="fas fa-credit-card mr-3 text-slate-400"></i>
-                Billing
-            </a>
-        </nav>
+</nav>
     </div>
 
     <div class="flex-shrink-0 flex border-t border-slate-200 p-4">

@@ -48,10 +48,8 @@ if (isset($Apps)) {
             <p class="mt-2 text-2xl font-semibold">Your SaaS Stack</p>
             <p class="mt-2 text-sm text-slate-200">Jump into your most important services and keep momentum.</p>
             <div class="mt-4 flex flex-wrap gap-2">
-                <a href="billing" class="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-100">Billing</a>
-                <a href="forum" class="rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-semibold text-indigo-100">Forum</a>
-                <a href="filemanager" class="rounded-full bg-amber-500/20 px-3 py-1 text-xs font-semibold text-amber-100">File Manager</a>
-            </div>
+<a href="forum" class="rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-semibold text-indigo-100">Forum</a>
+</div>
         </div>
     </div>
 </section>
@@ -94,27 +92,7 @@ if (isset($Apps)) {
             </div>
             <i class="fas fa-arrow-right ml-auto text-slate-300 group-hover:text-purple-500"></i>
         </a>
-        <a href="filemanager" class="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-amber-200 hover:shadow-lg">
-            <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
-                <i class="fas fa-folder-open"></i>
-            </span>
-            <div>
-                <p class="text-sm font-semibold text-slate-900">File Manager</p>
-                <p class="text-xs text-slate-500">Organize assets and files.</p>
-            </div>
-            <i class="fas fa-arrow-right ml-auto text-slate-300 group-hover:text-amber-500"></i>
-        </a>
-        <a href="billing" class="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-lg">
-            <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
-                <i class="fas fa-credit-card"></i>
-            </span>
-            <div>
-                <p class="text-sm font-semibold text-slate-900">Billing</p>
-                <p class="text-xs text-slate-500">Track invoices and payments.</p>
-            </div>
-            <i class="fas fa-arrow-right ml-auto text-slate-300 group-hover:text-emerald-500"></i>
-        </a>
-        <a href="forum" class="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg">
+<a href="forum" class="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg">
             <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
                 <i class="fas fa-comments"></i>
             </span>

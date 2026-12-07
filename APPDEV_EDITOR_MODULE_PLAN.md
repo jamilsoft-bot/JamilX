@@ -34,15 +34,7 @@ Build a production-ready **App Development Code Editor module** inside the exist
 **Implication for module:**
 - We should avoid introducing a parallel architecture; instead extend `appdev` with a dedicated `editor` action and page.
 
-### 3) Existing FileManager already solves many hard backend problems
-- `services/filemanager.php` has action map dispatch and supports route-to-action adaptation.
-- `actions/filemanager.php` exposes browse/search/upload/move/copy/delete/download/preview and JSON APIs.
-- `prototypes/filemanager.php` already handles path normalization, directory traversal protection, scope roots, extension/mime allow-list logic.
-
-**Implication for module:**
-- The editor module should **reuse FileManager security and path helpers** instead of rolling its own filesystem logic.
-
-### 4) App metadata and scaffolding exist
+### 3) App metadata and scaffolding exist
 - `core/classes/apps-class.php` loads app metadata from `Apps/<name>/conf.json` and install status.
 - `core/classes/app-data-class.php` already scaffolds app directory structures and starter files.
 
@@ -68,7 +60,8 @@ Use `appdev` service with editor-focused actions:
 Add class-based action handlers under `actions/`:
 
 - `appdeveditor` (renders shell container)
-- `appdeveditorapi` (JSON endpoint)
+- `appdeveditorapi` (dispatches API operations)
+- one dedicated class for each API operation (bootstrap/list/read/save/create/rename/delete)
 
 This mirrors current framework style and keeps routing simple.
 
@@ -114,10 +107,9 @@ Create `actions/appdev-editor.php` with:
 
 - `class appdeveditor extends JX_Action implements JX_ActionI`
   - renders `containers/appdev/editor.php`
-- `class appdeveditorapi extends JX_Action implements JX_ActionI`
-  - checks auth/role
-  - routes `op` to handlers
-  - returns JSON
+- `class appdeveditorapi` dispatches each API operation to a dedicated class-based action.
+- Dedicated operation classes: `appdeveditorbootstrap`, `appdeveditorlist`, `appdeveditorread`, `appdeveditorsave`, `appdeveditorcreate`, `appdeveditorrename`, and `appdeveditordelete`.
+- Shared endpoint behavior is provided by an abstract class-based base; action-specific request handling and responses stay inside each operation class.
 
 ### 3. Service integration
 Update `services/appdev.php`:

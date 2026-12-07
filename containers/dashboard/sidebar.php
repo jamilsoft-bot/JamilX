@@ -14,9 +14,7 @@ $dslist = $JXD_sidebar->get_list();
                <div class="my-4 h-px bg-slate-200"></div>
                 <div class="flex flex-col gap-1 text-sm">
                     <a href="?action=dashboardmain" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"><i class="fa fa-home"></i> Home</a>
-                    <a href="invoice" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"><i class="fa fa-file-invoice-dollar"></i> Invoices</a>
-                    <a href="billing" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"><i class="fa fa-receipt"></i> Billing</a>
-                    <a href="forum" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"><i class="fa fa-comments"></i> Forum</a>
+<a href="forum" class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"><i class="fa fa-comments"></i> Forum</a>
                     <?php
 
                     if(count($dslist) !== 0){
