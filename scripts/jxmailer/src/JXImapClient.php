@@ -147,6 +147,7 @@ final class JX_IMAPClient
             'mailbox' => $this->lastMailbox,
             'raw' => $raw,
             'headers' => $this->parseHeaders($raw),
+            'parsed' => (new JX_MimeParser())->parse($raw),
             'size' => strlen($raw)
         ];
     }
