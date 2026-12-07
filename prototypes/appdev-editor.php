@@ -184,8 +184,26 @@ function appdev_editor_resolve_path(string $scope, string $category, ?string $ap
         return [null, null, 'Invalid path.'];
     }
 
+    $projectRootReal = realpath(dirname(__DIR__));
+    if ($projectRootReal === false || !appdev_editor_path_is_within($projectRootReal, $base)) {
+        return [null, null, 'Invalid editor base directory.'];
+    }
+
+    // The configured base itself must not contain symlinked components.
+    $baseRelative = ltrim(substr($base, strlen(rtrim($projectRootReal, DIRECTORY_SEPARATOR))), DIRECTORY_SEPARATOR);
+    $baseCursor = $projectRootReal;
+    foreach (explode(DIRECTORY_SEPARATOR, $baseRelative) as $basePart) {
+        if ($basePart === '') {
+            continue;
+        }
+        $baseCursor .= DIRECTORY_SEPARATOR . $basePart;
+        if (is_link($baseCursor)) {
+            return [null, null, 'Symbolic links are not supported by the editor.'];
+        }
+    }
+
     $baseReal = realpath($base);
-    if ($baseReal === false || !is_dir($baseReal)) {
+    if ($baseReal === false || !is_dir($baseReal) || !appdev_editor_path_is_within($projectRootReal, $baseReal)) {
         return [null, null, 'Base path is not accessible.'];
     }
 
@@ -238,11 +256,9 @@ function appdev_editor_audit(string $operation, string $scope, string $category,
         'success' => !empty($result['success']),
     ];
 
-    $logFile = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR)
-        . DIRECTORY_SEPARATOR . 'jamilx-appdev-editor-' . hash('sha256', dirname(__DIR__)) . '.log';
     $line = json_encode($record, JSON_UNESCAPED_SLASHES);
     if (is_string($line)) {
-        @file_put_contents($logFile, $line . PHP_EOL, FILE_APPEND | LOCK_EX);
+        error_log('JamilX AppDev Editor: ' . $line);
     }
 }
 
