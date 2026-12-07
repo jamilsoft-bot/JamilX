@@ -55,7 +55,7 @@ JamilX also supports **Apps**, which are modular packages loaded from `Apps/<app
 
 ## 3) Requirements
 
-- PHP **7.4+**
+- PHP **8.1+** (required for Fiber-based cooperative task scheduling)
 - Extensions: `mysqli`, `json`, `mbstring`
 - Apache rewrite enabled (see `.htaccess`)
 - MySQL/MariaDB
@@ -270,3 +270,84 @@ Source: .htaccess, console/commands/JX_CommandDoctor.php.
 - Added MIT license at repository root.
 
 See `RELEASE_NOTES_v1.1.md` for full release details.
+
+
+## 17) Task Engine
+
+The Task Engine resolves PHP function and class tasks declared under `tasks/`.
+Services and Actions can call the global `$TASK_ENGINE` instance.
+
+A task entry uses a task name and optional input:
+
+```php
+$tasks = [
+    ['name' => 'ValidateRequest', 'input' => $request],
+    ['name' => 'SaveRecord', 'input' => $record],
+];
+
+$results = $TASK_ENGINE->sequential($tasks);
+```
+
+Execution methods:
+
+- `sequential($tasks)`: executes entries in order.
+- `parallel($tasks)`: uses cooperative PHP Fibers. A task must call `Fiber::suspend()` at appropriate points to yield control; blocking operations do not become concurrent automatically.
+- `stepByStep($steps)`: executes ordered stages. Each stage is an array of task entries; the next stage starts after the current stage completes.
+- `linked($tasks)`: executes tasks when their `depends_on` task IDs have completed. Each entry requires a unique `id`.
+
+All four methods return task results. Fiber-based methods require PHP 8.1 or newer.
+
+### Task execution reports
+
+`run($taskName, $input)` continues to return the task's original value and
+throws when resolution or execution fails. Use `runWithReport()` when the
+caller needs a structured success/failure result without an exception leaving
+the call:
+
+```php
+$report = $TASK_ENGINE->runWithReport('CreateAccount', $input);
+
+if ($report['success']) {
+    $account = $report['result'];
+} else {
+    $message = $report['error']['message'];
+    $exception = $report['exception']; // Original Throwable, if inspection is needed.
+}
+```
+
+A report contains `success`, `task`, `result`, `error`, and `exception`.
+On success, `result` contains the task's unchanged return value and the error
+fields are null. On failure, `result` is null, `error` contains the underlying
+exception type and message, and `exception` retains the caught Throwable.
+The report method does not log, retry, roll back, or apply approval rules; those
+decisions remain with the caller. Existing execution methods keep their current
+return values and fail-fast exception behavior.
+
+### Task Engine responsibility and caller policies
+
+The Task Engine is an execution and coordination component, not an authorization
+system. It does not impose a fixed task allowlist, approval workflow, role model,
+or operation-specific permission rules.
+
+Services and Actions decide which task names an agent or other caller may request.
+They may validate inputs, check permissions, request approval, or apply other
+application-specific rules before calling the engine. Those rules remain with
+the caller rather than being hard-coded into the Task Engine.
+
+Task implementations own the operations they perform. A task that needs another
+task must invoke it through the engine, for example:
+
+```php
+function PrepareAccount($input)
+{
+    global $TASK_ENGINE;
+
+    $validated = $TASK_ENGINE->run('ValidateAccount', $input);
+    return $TASK_ENGINE->run('CreateAccount', $validated);
+}
+```
+
+The engine's built-in boundary is task discovery: named task functions and classes
+must be declared by PHP files under `tasks/`. The engine does not police the
+internal file-system or database operations performed by task code; callers and
+task implementations can apply the policies appropriate to their application.
