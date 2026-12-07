@@ -297,6 +297,32 @@ Execution methods:
 
 All four methods return task results. Fiber-based methods require PHP 8.1 or newer.
 
+### Task execution reports
+
+`run($taskName, $input)` continues to return the task's original value and
+throws when resolution or execution fails. Use `runWithReport()` when the
+caller needs a structured success/failure result without an exception leaving
+the call:
+
+```php
+$report = $TASK_ENGINE->runWithReport('CreateAccount', $input);
+
+if ($report['success']) {
+    $account = $report['result'];
+} else {
+    $message = $report['error']['message'];
+    $exception = $report['exception']; // Original Throwable, if inspection is needed.
+}
+```
+
+A report contains `success`, `task`, `result`, `error`, and `exception`.
+On success, `result` contains the task's unchanged return value and the error
+fields are null. On failure, `result` is null, `error` contains the underlying
+exception type and message, and `exception` retains the caught Throwable.
+The report method does not log, retry, roll back, or apply approval rules; those
+decisions remain with the caller. Existing execution methods keep their current
+return values and fail-fast exception behavior.
+
 ### Task Engine responsibility and caller policies
 
 The Task Engine is an execution and coordination component, not an authorization

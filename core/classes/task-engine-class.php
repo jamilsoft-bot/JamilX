@@ -352,6 +352,49 @@ class JX_TaskEngine
     }
 
     /**
+     * Execute one task and return a structured execution report.
+     *
+     * Unlike run(), this method captures failures instead of throwing them.
+     * The original Throwable is retained in the report for callers that need
+     * to inspect or re-throw it; error details are also provided for display
+     * or serialization.
+     *
+     * @param string $taskName
+     * @param mixed $input
+     * @return array
+     */
+    public function runWithReport($taskName, $input = null)
+    {
+        try {
+            $result = $this->run($taskName, $input);
+
+            return [
+                'success' => true,
+                'task' => $taskName,
+                'result' => $result,
+                'error' => null,
+                'exception' => null,
+            ];
+        } catch (Throwable $exception) {
+            $cause = $exception;
+            while ($cause->getPrevious() !== null) {
+                $cause = $cause->getPrevious();
+            }
+
+            return [
+                'success' => false,
+                'task' => $taskName,
+                'result' => null,
+                'error' => [
+                    'type' => get_class($cause),
+                    'message' => $cause->getMessage(),
+                ],
+                'exception' => $exception,
+            ];
+        }
+    }
+
+    /**
      * Execute task entries one after another.
      *
      * Each entry has the shape: ['name' => 'TaskName', 'input' => $input].
