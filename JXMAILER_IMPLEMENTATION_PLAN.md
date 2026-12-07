@@ -10,7 +10,7 @@ JXMailer is an extension for JamilX, not a separate product or framework subsyst
 
 **Planned extension entry point:** `scripts/jxmailer/jxmailer.php`
 
-**Current status:** planning only. No JXMailer implementation or runtime verification is claimed by this document.
+**Current status:** implementation has begun. Milestone 1 (configuration, message composition, address validation, and MIME generation) is committed. SMTP transport and runtime verification remain outstanding.
 
 ## 2. Design principles
 
