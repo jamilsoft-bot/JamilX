@@ -10,7 +10,7 @@ JXMailer is an extension for JamilX, not a separate product or framework subsyst
 
 **Planned extension entry point:** `scripts/jxmailer/jxmailer.php`
 
-**Current status:** implementation has begun. Milestone 1 (configuration, message composition, address validation, and MIME generation) is committed. SMTP transport and runtime verification remain outstanding.
+**Current status:** Milestones 1 and 2 have initial implementations committed: configuration, message composition, address validation, MIME generation, and SMTP delivery (EHLO, STARTTLS/implicit TLS, AUTH PLAIN/LOGIN, envelope handling, DATA, and cleanup). Runtime verification, automated tests, independent MIME parsing, and controlled delivery remain outstanding.
 
 ## 2. Design principles
 
@@ -204,6 +204,8 @@ The implementation must define whether repeated `send()` calls resend the curren
 - Binary attachments survive encode/decode round trips without corruption.
 
 ## Phase 4 — SMTP transport
+
+**Implementation status:** Initial transport code is committed in `scripts/jxmailer/src/JXSmtpTransport.php`. It implements connection setup, multiline response parsing, EHLO capability parsing, STARTTLS and implicit TLS, AUTH PLAIN/LOGIN, MAIL FROM, RCPT TO, DATA, dot-stuffing, and socket cleanup. Authentication is blocked on unencrypted SMTP. This is implementation status, not verified behavior.
 
 ### Work
 
