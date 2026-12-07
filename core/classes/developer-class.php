@@ -1,12 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 /**
- * File: Developer-class.php
- *
- * Developer metadata container (PHP 8.2+ readonly class).
+ * Developer and publisher profile metadata for JamilX.
  */
-final  class Developer
+final class Developer
 {
     public function __construct(
         // Identity
@@ -49,8 +48,7 @@ final  class Developer
     ) {}
 
     /**
-     * Defaults based on your provided details.
-     * Edit the Unknown/TBD fields as needed.
+     * Current professional identity and public Jamilsoft profile.
      */
     public static function fromDefaults(): self
     {
@@ -58,7 +56,7 @@ final  class Developer
             // Identity
             fullName: 'Muhammad Jamil',
             displayName: 'Jamilsoft-bot',
-            roleTitle: 'Software Developer',
+            roleTitle: 'Founder & CEO | Software Developer',
             organization: 'Jamilsoft Technologies',
 
             // Location / Locale
@@ -71,41 +69,44 @@ final  class Developer
             // Contacts
             email: 'myakububauchi@gmail.com',
             supportEmail: 'myakububauchi@gmail.com',
-            website: 'https://jamilsoft-bot.github.io',
-            portfolioUrl: 'https://jamilsoft-bot.github.io',
+            website: 'https://jamilsoft.com.ng',
+            portfolioUrl: 'https://jamilsoft.com.ng',
 
             // Social / Profiles
             githubUrl: 'https://github.com/jamilsoft-bot',
-            linkedinUrl: 'Unknown', // set if available
-            twitterUrl: 'Unknown',  // set if available
+            linkedinUrl: '',
+            twitterUrl: '',
 
             // Developer/Company Meta
             vendorSlug: 'jamilsoft-bot',
-            brandName: 'Jamilsoft',
-            tagline: 'Building practical software for African teams.',
+            brandName: 'Jamilsoft Technologies',
+            tagline: 'Software consulting, maintenance, and development.',
 
             // Technical Meta
-            primaryStack: 'PHP, JavaScript, Web Platforms',
+            primaryStack: 'PHP, JavaScript, MySQL, Modular Web Applications',
             skills: [
-                'Full-stack web development',
-                'Product development',
-                'SEO management',
-                'Research & market analysis',
-                'Consulting & training',
+                'Software engineering and application development',
+                'PHP and web application development',
+                'Software product development',
+                'Software consulting and maintenance',
+                'Technical training',
+                'Research and analysis',
             ],
             tags: [
-                'developer',
-                'nigeria',
-                'bauchi',
+                'founder',
+                'ceo',
+                'software-developer',
+                'software-consultant',
                 'php',
-                'web',
-                'software',
+                'javascript',
+                'web-development',
                 'jamilsoft',
+                'nigeria',
             ],
 
             // Optional References
             repositoryHubUrl: 'https://github.com/jamilsoft-bot',
-            docsHubUrl: 'https://jamilsoft-bot.github.io'
+            docsHubUrl: 'https://github.com/jamilsoft-bot/JamilX/tree/updates/docs'
         );
     }
 
@@ -146,12 +147,11 @@ final  class Developer
     }
 
     /**
-     * Convenience: stable identity key for logs/config.
+     * Stable identity key for logs and configuration.
      */
     public function id(): string
     {
-        // e.g. "jamilsoft-bot:muhammad-jamil"
-        $name = strtolower(trim(preg_replace('/\s+/', '-', $this->fullName)));
+        $name = strtolower(trim(preg_replace('/\\s+/', '-', $this->fullName)));
         return "{$this->vendorSlug}:{$name}";
     }
 }
