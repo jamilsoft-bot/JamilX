@@ -446,6 +446,7 @@ $apps = appdev_editor_get_apps();
 
         clearOpenFile();
         state.app = el.app.value;
+        el.generate.hidden = state.scope !== 'app' || !state.app;
         state.path = '';
         state.selected = null;
         await loadList();
