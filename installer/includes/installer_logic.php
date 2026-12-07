@@ -257,8 +257,8 @@ function installer_requirements(string $appRoot): array
     $requirements = [];
 
     $requirements[] = [
-        'label' => 'PHP 7.4+',
-        'ok' => version_compare(PHP_VERSION, '7.4.0', '>='),
+        'label' => 'PHP 8.1+',
+        'ok' => version_compare(PHP_VERSION, '8.1.0', '>='),
         'details' => 'Current: ' . PHP_VERSION,
     ];
 

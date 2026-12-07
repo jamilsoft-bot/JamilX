@@ -55,7 +55,7 @@ JamilX also supports **Apps**, which are modular packages loaded from `Apps/<app
 
 ## 3) Requirements
 
-- PHP **7.4+**
+- PHP **8.1+** (required for Fiber-based cooperative task scheduling)
 - Extensions: `mysqli`, `json`, `mbstring`
 - Apache rewrite enabled (see `.htaccess`)
 - MySQL/MariaDB
@@ -270,3 +270,29 @@ Source: .htaccess, console/commands/JX_CommandDoctor.php.
 - Added MIT license at repository root.
 
 See `RELEASE_NOTES_v1.1.md` for full release details.
+
+
+## 17) Task Engine
+
+The Task Engine resolves PHP function and class tasks declared under `tasks/`.
+Services and Actions can call the global `$TASK_ENGINE` instance.
+
+A task entry uses a task name and optional input:
+
+```php
+$tasks = [
+    ['name' => 'ValidateRequest', 'input' => $request],
+    ['name' => 'SaveRecord', 'input' => $record],
+];
+
+$results = $TASK_ENGINE->sequential($tasks);
+```
+
+Execution methods:
+
+- `sequential($tasks)`: executes entries in order.
+- `parallel($tasks)`: uses cooperative PHP Fibers. A task must call `Fiber::suspend()` at appropriate points to yield control; blocking operations do not become concurrent automatically.
+- `stepByStep($steps)`: executes ordered stages. Each stage is an array of task entries; the next stage starts after the current stage completes.
+- `linked($tasks)`: executes tasks when their `depends_on` task IDs have completed. Each entry requires a unique `id`.
+
+All four methods return task results. Fiber-based methods require PHP 8.1 or newer.

@@ -60,7 +60,7 @@ class JX_CommandDoctor extends JX_ConsoleCommand
      */
     private function checkPhpVersion()
     {
-        $required = '7.4.0';
+        $required = '8.1.0';
         $ok = version_compare(PHP_VERSION, $required, '>=');
         return [
             'label' => 'PHP Version',

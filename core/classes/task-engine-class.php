@@ -344,4 +344,250 @@ class JX_TaskEngine
             );
         }
     }
+
+    /**
+     * Execute task entries one after another.
+     *
+     * Each entry has the shape: ['name' => 'TaskName', 'input' => $input].
+     * Results retain the task entry's numeric position.
+     *
+     * @param array $tasks
+     * @return array
+     */
+    public function sequential($tasks)
+    {
+        $tasks = $this->validateTaskCollection($tasks);
+        $results = [];
+
+        foreach ($tasks as $index => $task) {
+            $results[$index] = $this->run($task['name'], $task['input']);
+        }
+
+        return $results;
+    }
+
+    /**
+     * Execute task entries using cooperative Fiber scheduling.
+     *
+     * Fibers are started in input order and resumed round-robin whenever they
+     * suspend. Tasks must voluntarily suspend (Fiber::suspend()) to yield;
+     * blocking I/O and CPU-bound code are not made concurrent automatically.
+     *
+     * @param array $tasks
+     * @return array
+     */
+    public function parallel($tasks)
+    {
+        if (!class_exists('Fiber')) {
+            throw new RuntimeException('JamilX parallel execution requires PHP 8.1 or newer with Fibers.');
+        }
+
+        $tasks = $this->validateTaskCollection($tasks);
+        return $this->runFiberBatch($tasks);
+    }
+
+    /**
+     * Execute ordered stages. Each stage is an array of task entries; a stage
+     * completes before the next stage starts. Tasks within a stage use the
+     * same cooperative Fiber scheduler as parallel().
+     *
+     * @param array $steps
+     * @return array Results grouped by stage, then task position.
+     */
+    public function stepByStep($steps)
+    {
+        if (!is_array($steps)) {
+            throw new InvalidArgumentException('Steps must be an array of task stages.');
+        }
+
+        $results = [];
+        foreach ($steps as $stageIndex => $stage) {
+            if (!is_array($stage)) {
+                throw new InvalidArgumentException('Each step must be an array of task entries.');
+            }
+
+            $results[$stageIndex] = $this->parallel($stage);
+        }
+
+        return $results;
+    }
+
+    /**
+     * Execute tasks when all their declared dependencies have completed.
+     *
+     * Each task entry must contain a unique "id", "name", and optional
+     * "input" and "depends_on" (an array of task IDs). Ready tasks are run
+     * together using cooperative Fiber scheduling. Results are keyed by ID.
+     *
+     * @param array $tasks
+     * @return array
+     */
+    public function linked($tasks)
+    {
+        if (!is_array($tasks)) {
+            throw new InvalidArgumentException('Linked tasks must be an array.');
+        }
+
+        $pending = [];
+        foreach ($tasks as $task) {
+            if (!is_array($task) ||
+                !isset($task['id']) || !is_string($task['id']) || trim($task['id']) === '' ||
+                !isset($task['name']) || !is_string($task['name'])) {
+                throw new InvalidArgumentException('Each linked task requires a non-empty string id and task name.');
+            }
+
+            $id = $task['id'];
+            if (array_key_exists($id, $pending)) {
+                throw new InvalidArgumentException('Duplicate linked task ID: ' . $id);
+            }
+
+            $dependencies = isset($task['depends_on']) ? $task['depends_on'] : [];
+            if (!is_array($dependencies)) {
+                throw new InvalidArgumentException('depends_on must be an array of task IDs.');
+            }
+
+            $pending[$id] = [
+                'id' => $id,
+                'name' => $task['name'],
+                'input' => array_key_exists('input', $task) ? $task['input'] : null,
+                'depends_on' => array_values(array_unique($dependencies)),
+            ];
+        }
+
+        foreach ($pending as $id => $task) {
+            foreach ($task['depends_on'] as $dependency) {
+                if (!is_string($dependency) || !array_key_exists($dependency, $pending)) {
+                    throw new InvalidArgumentException(
+                        'Task "' . $id . '" depends on an unknown task ID.'
+                    );
+                }
+                if ($dependency === $id) {
+                    throw new InvalidArgumentException('A linked task cannot depend on itself: ' . $id);
+                }
+            }
+        }
+
+        $results = [];
+        while (count($pending) > 0) {
+            $ready = [];
+            foreach ($pending as $id => $task) {
+                $complete = true;
+                foreach ($task['depends_on'] as $dependency) {
+                    if (!array_key_exists($dependency, $results)) {
+                        $complete = false;
+                        break;
+                    }
+                }
+
+                if ($complete) {
+                    $ready[$id] = [
+                        'name' => $task['name'],
+                        'input' => $task['input'],
+                    ];
+                }
+            }
+
+            if (count($ready) === 0) {
+                throw new RuntimeException('Linked task dependencies contain a cycle.');
+            }
+
+            $batchResults = $this->parallel(array_values($ready));
+            $position = 0;
+            foreach (array_keys($ready) as $id) {
+                $results[$id] = $batchResults[$position];
+                unset($pending[$id]);
+                $position++;
+            }
+        }
+
+        return $results;
+    }
+
+    /**
+     * Validate the shared task-entry structure.
+     *
+     * @param mixed $tasks
+     * @return array
+     */
+    private function validateTaskCollection($tasks)
+    {
+        if (!is_array($tasks)) {
+            throw new InvalidArgumentException('Tasks must be an array.');
+        }
+
+        $validated = [];
+        foreach ($tasks as $index => $task) {
+            if (!is_array($task) || !isset($task['name']) || !is_string($task['name'])) {
+                throw new InvalidArgumentException(
+                    'Each task entry must contain a string "name" field.'
+                );
+            }
+
+            $validated[$index] = [
+                'name' => $task['name'],
+                'input' => array_key_exists('input', $task) ? $task['input'] : null,
+            ];
+        }
+
+        return $validated;
+    }
+
+    /**
+     * Start a batch of tasks and cooperatively resume suspended Fibers.
+     *
+     * @param array $tasks Validated task entries.
+     * @return array
+     */
+    private function runFiberBatch($tasks)
+    {
+        $fibers = [];
+        $results = [];
+
+        foreach ($tasks as $index => $task) {
+            $fibers[$index] = new Fiber(function () use ($task) {
+                return $this->run($task['name'], $task['input']);
+            });
+        }
+
+        foreach ($fibers as $index => $fiber) {
+            try {
+                $fiber->start();
+                if ($fiber->isTerminated()) {
+                    $results[$index] = $fiber->getReturn();
+                }
+            } catch (Throwable $exception) {
+                throw new RuntimeException(
+                    'Parallel task batch failed at entry ' . $index . ': ' . $exception->getMessage(),
+                    0,
+                    $exception
+                );
+            }
+        }
+
+        do {
+            $hasSuspendedFiber = false;
+            foreach ($fibers as $index => $fiber) {
+                if (!$fiber->isSuspended()) {
+                    continue;
+                }
+
+                $hasSuspendedFiber = true;
+                try {
+                    $fiber->resume();
+                    if ($fiber->isTerminated()) {
+                        $results[$index] = $fiber->getReturn();
+                    }
+                } catch (Throwable $exception) {
+                    throw new RuntimeException(
+                        'Parallel task batch failed at entry ' . $index . ': ' . $exception->getMessage(),
+                        0,
+                        $exception
+                    );
+                }
+            }
+        } while ($hasSuspendedFiber);
+
+        ksort($results);
+        return $results;
+    }
 }
