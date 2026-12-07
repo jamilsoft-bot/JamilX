@@ -21,6 +21,9 @@ class JX_FileSystem
         }
 
         $this->root = rtrim($realRoot, DIRECTORY_SEPARATOR);
+        if ($this->root === '') {
+            $this->root = DIRECTORY_SEPARATOR;
+        }
         $this->maxReadBytes = max(1, (int) $maxReadBytes);
     }
 
@@ -77,7 +80,8 @@ class JX_FileSystem
             $candidate = strtolower($candidate);
         }
 
-        return $candidate === $root || strpos($candidate, $root . DIRECTORY_SEPARATOR) === 0;
+        $prefix = $root === DIRECTORY_SEPARATOR ? $root : $root . DIRECTORY_SEPARATOR;
+        return $candidate === $root || strpos($candidate, $prefix) === 0;
     }
 
     /**
@@ -131,7 +135,8 @@ class JX_FileSystem
         if ($absolute === $this->root) {
             return '';
         }
-        return str_replace(DIRECTORY_SEPARATOR, '/', substr($absolute, strlen($this->root) + 1));
+        $offset = $this->root === DIRECTORY_SEPARATOR ? 1 : strlen($this->root) + 1;
+        return str_replace(DIRECTORY_SEPARATOR, '/', substr($absolute, $offset));
     }
 
     public function exists($path)
