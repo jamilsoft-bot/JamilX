@@ -74,6 +74,9 @@ final class JX_IMAPClient
 
     public function login(): self
     {
+        if ($this->config['security'] === 'none') {
+            throw new JX_MailerException('IMAP password authentication requires TLS or STARTTLS.', 'IMAP_AUTH_REQUIRES_TLS');
+        }
         $this->connect();
         $user = $this->quote($this->config['username']);
         $pass = $this->quote($this->config['password']);
