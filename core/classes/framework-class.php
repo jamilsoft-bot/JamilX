@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
-
-final  class JamilX
+/**
+ * Public metadata for the JamilX PHP Framework.
+ *
+ * Describes the framework's current identity, architecture and project links.
+ */
+final class JamilX
 {
     public function __construct(
         public string $platformName,
@@ -25,15 +29,15 @@ final  class JamilX
     public static function fromDefaults(): self
     {
         return new self(
-            platformName: 'JamilX Platform',
+            platformName: 'JamilX PHP Framework',
             codeName: 'JamilX',
-            description: 'A modular web application platform/framework by Jamilsoft Technologies.',
-            version: '0.1.0',
-            license: 'Proprietary', // change if OSS (e.g., MIT, Apache-2.0)
-            homepage: 'https://jamilsoft-bot.github.io',
-            repository: 'https://github.com/jamilsoft-bot',
-            documentationUrl: 'https://jamilsoft-bot.github.io',
-            issuesUrl: 'https://github.com/jamilsoft-bot', // point to repo issues if available
+            description: 'A lightweight, modular PHP application framework built around Services, class-based Actions, Containers, Prototypes, modular Apps and CLI tooling.',
+            version: '1.1',
+            license: 'MIT',
+            homepage: 'https://jamilsoft.com.ng',
+            repository: 'https://github.com/jamilsoft-bot/JamilX',
+            documentationUrl: 'https://github.com/jamilsoft-bot/JamilX/tree/updates/docs',
+            issuesUrl: 'https://github.com/jamilsoft-bot/JamilX/issues',
             supportEmail: 'myakububauchi@gmail.com',
             vendor: 'Jamilsoft Technologies',
             country: 'Nigeria',
@@ -41,10 +45,15 @@ final  class JamilX
             tags: [
                 'php',
                 'framework',
-                'platform',
                 'modular',
+                'web-application',
                 'backend',
-                'web',
+                'saas',
+                'cli',
+                'services',
+                'actions',
+                'containers',
+                'prototypes',
             ]
         );
     }
