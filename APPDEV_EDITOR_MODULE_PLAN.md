@@ -60,7 +60,8 @@ Use `appdev` service with editor-focused actions:
 Add class-based action handlers under `actions/`:
 
 - `appdeveditor` (renders shell container)
-- `appdeveditorapi` (JSON endpoint)
+- `appdeveditorapi` (dispatches API operations)
+- one dedicated class for each API operation (bootstrap/list/read/save/create/rename/delete)
 
 This mirrors current framework style and keeps routing simple.
 
