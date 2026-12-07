@@ -48,7 +48,7 @@ final class JX_MailAddress
                 'scheme' => 'B',
                 'input-charset' => 'UTF-8',
                 'output-charset' => 'UTF-8',
-                'line-length' => 自78
+                'line-length' => 78
             ]);
             if ($encoded === false) {
                 throw new JX_MailerException('Unable to encode display name.', 'ENCODING_FAILED');
