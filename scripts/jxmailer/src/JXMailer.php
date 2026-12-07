@@ -125,7 +125,7 @@ final class JX_Mailer
         return [
             'success' => true,
             'accepted' => true,
-            'recipients' => $this->getEnvelopeRecipients()
+            'recipient_count' => count($this->getEnvelopeRecipients())
         ];
     }
 
