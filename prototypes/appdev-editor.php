@@ -151,8 +151,7 @@ function appdev_editor_resolve_base(string $scope, string $category, ?string $ap
             return [null, 'App is required for app scope.'];
         }
 
-        $app = preg_replace('/[^A-Za-z0-9_-]/', '', $app);
-        if ($app === '') {
+        if (!preg_match('/^[A-Za-z0-9_-]+$/', $app)) {
             return [null, 'Invalid app name.'];
         }
 
@@ -167,6 +166,12 @@ function appdev_editor_resolve_base(string $scope, string $category, ?string $ap
     return [null, 'Invalid scope.'];
 }
 
+function appdev_editor_path_is_within(string $base, string $path): bool
+{
+    $base = rtrim($base, DIRECTORY_SEPARATOR);
+    return $path === $base || strpos($path, $base . DIRECTORY_SEPARATOR) === 0;
+}
+
 function appdev_editor_resolve_path(string $scope, string $category, ?string $app, string $relative): array
 {
     [$base, $baseError] = appdev_editor_resolve_base($scope, $category, $app);
@@ -179,25 +184,82 @@ function appdev_editor_resolve_path(string $scope, string $category, ?string $ap
         return [null, null, 'Invalid path.'];
     }
 
-    $target = $safeRelative === '' ? $base : ($base . '/' . $safeRelative);
+    $projectRootReal = realpath(dirname(__DIR__));
+    if ($projectRootReal === false || !appdev_editor_path_is_within($projectRootReal, $base)) {
+        return [null, null, 'Invalid editor base directory.'];
+    }
+
+    // The configured base itself must not contain symlinked components.
+    $baseRelative = ltrim(substr($base, strlen(rtrim($projectRootReal, DIRECTORY_SEPARATOR))), DIRECTORY_SEPARATOR);
+    $baseCursor = $projectRootReal;
+    foreach (explode(DIRECTORY_SEPARATOR, $baseRelative) as $basePart) {
+        if ($basePart === '') {
+            continue;
+        }
+        $baseCursor .= DIRECTORY_SEPARATOR . $basePart;
+        if (is_link($baseCursor)) {
+            return [null, null, 'Symbolic links are not supported by the editor.'];
+        }
+    }
 
     $baseReal = realpath($base);
-    if ($baseReal === false) {
+    if ($baseReal === false || !is_dir($baseReal) || !appdev_editor_path_is_within($projectRootReal, $baseReal)) {
         return [null, null, 'Base path is not accessible.'];
     }
 
-    $targetReal = realpath($target);
-    if ($targetReal !== false) {
-        if (strpos($targetReal, $baseReal) !== 0) {
-            return [null, null, 'Access denied.'];
+    if ($safeRelative === '') {
+        return [$baseReal, $baseReal, null];
+    }
+
+    // Resolve one component at a time. Symlinks are rejected, including dangling
+    // symlinks, so neither reads nor writes can escape through linked parents.
+    $target = $baseReal;
+    foreach (explode('/', $safeRelative) as $part) {
+        $candidate = $target . DIRECTORY_SEPARATOR . $part;
+        clearstatcache(true, $candidate);
+
+        if (is_link($candidate)) {
+            return [null, null, 'Symbolic links are not supported by the editor.'];
         }
-    } else {
-        if (strpos($target, $baseReal) !== 0) {
-            return [null, null, 'Access denied.'];
+
+        if (file_exists($candidate)) {
+            $candidateReal = realpath($candidate);
+            if ($candidateReal === false || !appdev_editor_path_is_within($baseReal, $candidateReal)) {
+                return [null, null, 'Access denied.'];
+            }
+            $target = $candidateReal;
+        } else {
+            // Once a component is missing, all remaining components are
+            // lexical children of this verified in-base parent.
+            $target = $candidate;
         }
     }
 
+    if (!appdev_editor_path_is_within($baseReal, $target)) {
+        return [null, null, 'Access denied.'];
+    }
+
     return [$baseReal, $target, null];
+}
+
+function appdev_editor_audit(string $operation, string $scope, string $category, ?string $app, string $path, array $result): void
+{
+    $record = [
+        'time' => gmdate('c'),
+        'actor' => isset($_SESSION['uid']) ? (string) $_SESSION['uid'] : null,
+        'operation' => $operation,
+        'scope' => $scope,
+        'category' => $category,
+        'app' => $app,
+        'path' => $path,
+        'result_path' => $result['path'] ?? null,
+        'success' => !empty($result['success']),
+    ];
+
+    $line = json_encode($record, JSON_UNESCAPED_SLASHES);
+    if (is_string($line)) {
+        error_log('JamilX AppDev Editor: ' . $line);
+    }
 }
 
 function appdev_editor_file_extension_allowed(string $filename): bool
@@ -313,7 +375,7 @@ function appdev_editor_read_file(string $scope, string $category, ?string $app, 
     ];
 }
 
-function appdev_editor_save_file(string $scope, string $category, ?string $app, string $path, string $content): array
+function appdev_editor_save_file(string $scope, string $category, ?string $app, string $path, string $content, string $expectedHash): array
 {
     [$base, $target, $error] = appdev_editor_resolve_path($scope, $category, $app, $path);
     if ($error !== null) {
@@ -326,6 +388,15 @@ function appdev_editor_save_file(string $scope, string $category, ?string $app, 
 
     if (!is_writable($target)) {
         return ['success' => false, 'error' => 'File is not writable.'];
+    }
+
+    if (!preg_match('/^[a-f0-9]{40}$/i', $expectedHash)) {
+        return ['success' => false, 'error' => 'Missing or invalid file version. Reopen the file before saving.'];
+    }
+
+    $currentHash = hash_file('sha1', $target);
+    if (!is_string($currentHash) || !hash_equals(strtolower($expectedHash), strtolower($currentHash))) {
+        return ['success' => false, 'error' => 'File changed since it was opened. Reload it before saving.', 'conflict' => true];
     }
 
     if (!appdev_editor_file_extension_allowed(basename($target))) {
@@ -376,6 +447,10 @@ function appdev_editor_create(string $scope, string $category, ?string $app, str
     }
 
     $target = $targetDir . '/' . $name;
+
+    if (is_link($target)) {
+        return ['success' => false, 'error' => 'Symbolic links are not supported by the editor.'];
+    }
 
     if (file_exists($target)) {
         return ['success' => false, 'error' => 'An item with this name already exists.'];

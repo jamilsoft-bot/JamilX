@@ -19,6 +19,8 @@ abstract class appdeveditorendpoint extends JX_Action implements JX_ActionI
         return false;
     }
 
+    protected bool $invalidRequest = false;
+
     protected function requestData(): array
     {
         $body = file_get_contents('php://input');
@@ -26,8 +28,28 @@ abstract class appdeveditorendpoint extends JX_Action implements JX_ActionI
             return $_POST;
         }
 
-        $json = json_decode($body, true);
-        return is_array($json) ? $json : $_POST;
+        $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+        $looksLikeJson = in_array(substr(ltrim($body), 0, 1), ['{', '['], true);
+        if (strpos($contentType, 'application/json') !== false || $looksLikeJson) {
+            $json = json_decode($body, true);
+            if (json_last_error() !== JSON_ERROR_NONE || !is_array($json)) {
+                $this->invalidRequest = true;
+                return [];
+            }
+            return $json;
+        }
+
+        return $_POST;
+    }
+
+    protected function requestIsValid(): bool
+    {
+        if (!$this->invalidRequest) {
+            return true;
+        }
+
+        $this->respond(['success' => false, 'error' => 'Malformed JSON request body.'], 400);
+        return false;
     }
 
     protected function respond(array $payload, int $status = 200): void
@@ -48,11 +70,14 @@ abstract class appdeveditorendpoint extends JX_Action implements JX_ActionI
         return [$scope, $category, is_string($app) ? $app : null];
     }
 
-    protected function operationData(): array
+    protected function operationData(): ?array
     {
         global $Url;
 
         $data = $this->requestData();
+        if (!$this->requestIsValid()) {
+            return null;
+        }
         [$scope, $category, $app] = $this->context($data);
 
         return [$data, $scope, $category, $app, $Url];
@@ -84,6 +109,11 @@ class appdeveditor extends JX_Action implements JX_ActionI
 
     public function getAction()
     {
+        if (!appdev_editor_require_access()) {
+            echo 'Access denied.';
+            return;
+        }
+
         include 'containers/appdev/editor.php';
     }
 }
@@ -149,7 +179,11 @@ class appdeveditorlist extends appdeveditorendpoint
             return;
         }
 
-        [$data, $scope, $category, $app, $Url] = $this->operationData();
+        $operationData = $this->operationData();
+        if ($operationData === null) {
+            return;
+        }
+        [$data, $scope, $category, $app, $Url] = $operationData;
         $path = (string) ($Url->get('path') ?? ($data['path'] ?? ''));
         $result = appdev_editor_list_entries($scope, $category, $app, $path);
         $this->respond($result, $result['success'] ? 200 : 400);
@@ -164,7 +198,11 @@ class appdeveditorread extends appdeveditorendpoint
             return;
         }
 
-        [$data, $scope, $category, $app, $Url] = $this->operationData();
+        $operationData = $this->operationData();
+        if ($operationData === null) {
+            return;
+        }
+        [$data, $scope, $category, $app, $Url] = $operationData;
         $path = (string) ($Url->get('path') ?? ($data['path'] ?? ''));
         $result = appdev_editor_read_file($scope, $category, $app, $path);
         $this->respond($result, $result['success'] ? 200 : 400);
@@ -176,7 +214,7 @@ class appdeveditorsave extends appdeveditorendpoint
     public function getAction()
     {
         $data = $this->requestData();
-        if (!$this->canAccess() || !$this->requirePost($data)) {
+        if (!$this->requestIsValid() || !$this->canAccess() || !$this->requirePost($data)) {
             return;
         }
 
@@ -186,9 +224,13 @@ class appdeveditorsave extends appdeveditorendpoint
             $category,
             $app,
             (string) ($data['path'] ?? ''),
-            (string) ($data['content'] ?? '')
+            (string) ($data['content'] ?? ''),
+            (string) ($data['expectedHash'] ?? '')
         );
-        $this->respond($result, $result['success'] ? 200 : 400);
+        if ($result['success']) {
+            appdev_editor_audit('save', $scope, $category, $app, (string) ($data['path'] ?? ''), $result);
+        }
+        $this->respond($result, !empty($result['conflict']) ? 409 : ($result['success'] ? 200 : 400));
     }
 }
 
@@ -197,7 +239,7 @@ class appdeveditorcreate extends appdeveditorendpoint
     public function getAction()
     {
         $data = $this->requestData();
-        if (!$this->canAccess() || !$this->requirePost($data)) {
+        if (!$this->requestIsValid() || !$this->canAccess() || !$this->requirePost($data)) {
             return;
         }
 
@@ -211,6 +253,9 @@ class appdeveditorcreate extends appdeveditorendpoint
             (string) ($data['name'] ?? ''),
             $kind
         );
+        if ($result['success']) {
+            appdev_editor_audit('create', $scope, $category, $app, (string) ($data['path'] ?? ''), $result);
+        }
         $this->respond($result, $result['success'] ? 200 : 400);
     }
 }
@@ -220,7 +265,7 @@ class appdeveditorrename extends appdeveditorendpoint
     public function getAction()
     {
         $data = $this->requestData();
-        if (!$this->canAccess() || !$this->requirePost($data)) {
+        if (!$this->requestIsValid() || !$this->canAccess() || !$this->requirePost($data)) {
             return;
         }
 
@@ -232,6 +277,9 @@ class appdeveditorrename extends appdeveditorendpoint
             (string) ($data['path'] ?? ''),
             (string) ($data['newName'] ?? '')
         );
+        if ($result['success']) {
+            appdev_editor_audit('rename', $scope, $category, $app, (string) ($data['path'] ?? ''), $result);
+        }
         $this->respond($result, $result['success'] ? 200 : 400);
     }
 }
@@ -241,7 +289,7 @@ class appdeveditordelete extends appdeveditorendpoint
     public function getAction()
     {
         $data = $this->requestData();
-        if (!$this->canAccess() || !$this->requirePost($data)) {
+        if (!$this->requestIsValid() || !$this->canAccess() || !$this->requirePost($data)) {
             return;
         }
 
@@ -252,6 +300,9 @@ class appdeveditordelete extends appdeveditorendpoint
             $app,
             (string) ($data['path'] ?? '')
         );
+        if ($result['success']) {
+            appdev_editor_audit('delete', $scope, $category, $app, (string) ($data['path'] ?? ''), $result);
+        }
         $this->respond($result, $result['success'] ? 200 : 400);
     }
 }
