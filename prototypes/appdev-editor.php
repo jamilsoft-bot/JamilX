@@ -151,8 +151,7 @@ function appdev_editor_resolve_base(string $scope, string $category, ?string $ap
             return [null, 'App is required for app scope.'];
         }
 
-        $app = preg_replace('/[^A-Za-z0-9_-]/', '', $app);
-        if ($app === '') {
+        if (!preg_match('/^[A-Za-z0-9_-]+$/', $app)) {
             return [null, 'Invalid app name.'];
         }
 
@@ -432,6 +431,10 @@ function appdev_editor_create(string $scope, string $category, ?string $app, str
     }
 
     $target = $targetDir . '/' . $name;
+
+    if (is_link($target)) {
+        return ['success' => false, 'error' => 'Symbolic links are not supported by the editor.'];
+    }
 
     if (file_exists($target)) {
         return ['success' => false, 'error' => 'An item with this name already exists.'];
