@@ -34,5 +34,7 @@ if (is_dir($scriptsDirectory)) {
     }
 }
 
+unset($scriptsDirectory, $scriptDirectories, $scriptDirectory, $scriptName, $scriptEntry);
+
 require 'autoload.php';
 // include 'route/http.php';
