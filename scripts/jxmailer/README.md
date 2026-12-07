@@ -4,9 +4,9 @@ JXMailer is a standalone PHP email extension being developed for JamilX. It is d
 
 ## Current implementation status
 
-**Milestone 1 implemented: configuration, message composition, address validation, and MIME generation.**
+**Milestones 1 and 2 implemented: configuration, message composition, address validation, MIME generation, and initial SMTP delivery.**
 
-SMTP network delivery, SMTP authentication, TLS negotiation, and the `send()` method are not implemented yet. Do not use this milestone to send production email.
+SMTP delivery supports EHLO, STARTTLS, implicit TLS, AUTH PLAIN/LOGIN when advertised, envelope recipients, DATA transfer, and cleanup. Runtime verification has not yet been performed; treat this implementation as unverified until tested against a controlled SMTP server.
 
 ## Requirements
 
@@ -48,7 +48,11 @@ $mailer->setFrom('notifications@example.com', 'Example App')
     ->text('Your account has been created.')
     ->html('<p>Your account has been created.</p>');
 
-$mime = $mailer->buildMessage(); // MIME content only; does not send.
+$result = $mailer->send(); // Throws JX_MailerException on SMTP failure.
+// ['success' => true, 'accepted' => true, 'recipient_count' => 2]
+
+// For inspection without network delivery:
+$mime = $mailer->buildMessage();
 $envelopeRecipients = $mailer->getEnvelopeRecipients();
 ```
 
@@ -56,7 +60,7 @@ Available configuration keys:
 
 | Key | Default | Meaning |
 |---|---:|---|
-| `host` | empty | SMTP hostname (used by the upcoming transport). |
+| `host` | empty | SMTP hostname (required by send()). |
 | `port` | 587 | SMTP port. |
 | `security` | `starttls` | `none`, `starttls`, or implicit `tls`. |
 | `username` | empty | SMTP username. |
@@ -73,8 +77,12 @@ Available configuration keys:
 - Attachments are read from local readable files. The current builder loads each attachment into memory; message size is limited after MIME composition.
 - Passwords are redacted by `getConfig()`.
 - TLS verification defaults to enabled.
-- The current milestone only composes MIME. It does not open network connections or transmit credentials.
+- SMTP AUTH is refused when `security` is `none`; use STARTTLS or implicit TLS for authenticated SMTP. TLS verification defaults to enabled. SMTP server acceptance is reported only after a successful DATA response. No automatic retry is attempted.
 
-## Next milestone
+## Current limitations and next milestone
 
-Implement and test the SMTP transport: connection and response parsing, EHLO, STARTTLS/implicit TLS, authentication, recipient handling, DATA transfer, and reliable cleanup.
+- Only AUTH PLAIN and AUTH LOGIN are supported, and only when advertised by the server.
+- The SMTP server must support EHLO; there is no legacy HELO-only fallback.
+- Runtime tests, mock-server tests, independent MIME parsing, and controlled delivery tests remain outstanding.
+- Attachment size is currently checked after MIME composition, so large files may consume memory before the message-size check.
+- SMTP server acceptance does not guarantee final mailbox delivery.
