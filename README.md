@@ -296,3 +296,32 @@ Execution methods:
 - `linked($tasks)`: executes tasks when their `depends_on` task IDs have completed. Each entry requires a unique `id`.
 
 All four methods return task results. Fiber-based methods require PHP 8.1 or newer.
+
+### Task Engine responsibility and caller policies
+
+The Task Engine is an execution and coordination component, not an authorization
+system. It does not impose a fixed task allowlist, approval workflow, role model,
+or operation-specific permission rules.
+
+Services and Actions decide which task names an agent or other caller may request.
+They may validate inputs, check permissions, request approval, or apply other
+application-specific rules before calling the engine. Those rules remain with
+the caller rather than being hard-coded into the Task Engine.
+
+Task implementations own the operations they perform. A task that needs another
+task must invoke it through the engine, for example:
+
+```php
+function PrepareAccount($input)
+{
+    global $TASK_ENGINE;
+
+    $validated = $TASK_ENGINE->run('ValidateAccount', $input);
+    return $TASK_ENGINE->run('CreateAccount', $validated);
+}
+```
+
+The engine's built-in boundary is task discovery: named task functions and classes
+must be declared by PHP files under `tasks/`. The engine does not police the
+internal file-system or database operations performed by task code; callers and
+task implementations can apply the policies appropriate to their application.

@@ -3,8 +3,12 @@
 /**
  * JamilX Task Engine.
  *
- * Resolves named PHP function and class tasks declared under /tasks/.
- * Execution strategies and invocation are implemented in later phases.
+ * Resolves and executes named PHP function and class tasks declared under /tasks/.
+ *
+ * This class coordinates execution; it is not an authorization or approval
+ * layer. Callers decide which task names to expose and what policies to apply.
+ * Task implementations own their operations and may call other tasks through
+ * this engine rather than invoking task implementations directly.
  */
 class JX_TaskEngine
 {
@@ -24,6 +28,8 @@ class JX_TaskEngine
     /**
      * Resolve a task name to a function or class declared under /tasks/.
      *
+     * The tasks directory is the engine's discovery boundary. Authorization,
+     * approval, and operation-specific policies belong to the caller.
      * Task files are inspected before inclusion. Only the PHP file declaring
      * the requested task is loaded; unrelated task files are not included.
      *
