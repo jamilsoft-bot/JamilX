@@ -175,7 +175,7 @@ final class JX_IMAPClient
 
     public function closeMailbox(): void
     {
-        if ($this->authenticated && is_resource($this->socket)) $this->command('CLOSE', ['OK']);
+        if ($this->authenticated && is_resource($this->socket)) $this->command('UNSELECT', ['OK']);
     }
 
     public function logout(): void
