@@ -302,19 +302,24 @@ class JX_TaskEngine
     /**
      * Resolve and execute a task function or task class.
      *
-     * Function tasks receive $input as their only argument. Class tasks are
-     * instantiated without constructor arguments and must expose a public
-     * execute($input) method.
+     * Function tasks receive $input and optional $context arguments. Class
+     * tasks are instantiated without constructor arguments and must expose a
+     * public execute($input, $context = []) method.
      *
      * The task's return value is returned unchanged. Execution failures are
      * re-thrown with task context and the original Throwable as the cause.
      *
      * @param string $taskName PHP function name or class name.
      * @param mixed $input Task input.
+     * @param array $context Optional execution context supplied by the caller.
      * @return mixed
      */
-    public function run($taskName, $input = null)
+    public function run($taskName, $input = null, $context = [])
     {
+        if (!is_array($context)) {
+            throw new InvalidArgumentException('Task context must be an array.');
+        }
+
         $task = $this->resolve($taskName);
 
         try {
@@ -323,7 +328,7 @@ class JX_TaskEngine
                     throw new RuntimeException('Resolved task function is not callable.');
                 }
 
-                return call_user_func($task['name'], $input);
+                return call_user_func($task['name'], $input, $context);
             }
 
             $reflection = new ReflectionClass($task['name']);
@@ -341,7 +346,7 @@ class JX_TaskEngine
             }
 
             $instance = $reflection->newInstance();
-            return $instance->execute($input);
+            return $instance->execute($input, $context);
         } catch (Throwable $exception) {
             throw new RuntimeException(
                 'Task execution failed for "' . $task['name'] . '": ' . $exception->getMessage(),
@@ -363,10 +368,10 @@ class JX_TaskEngine
      * @param mixed $input
      * @return array
      */
-    public function runWithReport($taskName, $input = null)
+    public function runWithReport($taskName, $input = null, $context = [])
     {
         try {
-            $result = $this->run($taskName, $input);
+            $result = $this->run($taskName, $input, $context);
 
             return [
                 'success' => true,
@@ -409,7 +414,7 @@ class JX_TaskEngine
         $results = [];
 
         foreach ($tasks as $index => $task) {
-            $results[$index] = $this->run($task['name'], $task['input']);
+            $results[$index] = $this->run($task['name'], $task['input'], $task['context']);
         }
 
         return $results;
@@ -495,10 +500,16 @@ class JX_TaskEngine
                 throw new InvalidArgumentException('depends_on must be an array of task IDs.');
             }
 
+            $context = isset($task['context']) ? $task['context'] : [];
+            if (!is_array($context)) {
+                throw new InvalidArgumentException('Linked task context must be an array.');
+            }
+
             $pending[$id] = [
                 'id' => $id,
                 'name' => $task['name'],
                 'input' => array_key_exists('input', $task) ? $task['input'] : null,
+                'context' => $context,
                 'depends_on' => array_values(array_unique($dependencies)),
             ];
         }
@@ -529,9 +540,19 @@ class JX_TaskEngine
                 }
 
                 if ($complete) {
+                    $dependencyResults = [];
+                    foreach ($task['depends_on'] as $dependency) {
+                        $dependencyResults[$dependency] = $results[$dependency];
+                    }
+
+                    $context = $task['context'];
+                    $context['task_id'] = $id;
+                    $context['dependencies'] = $dependencyResults;
+
                     $ready[$id] = [
                         'name' => $task['name'],
                         'input' => $task['input'],
+                        'context' => $context,
                     ];
                 }
             }
@@ -575,6 +596,7 @@ class JX_TaskEngine
             $validated[$index] = [
                 'name' => $task['name'],
                 'input' => array_key_exists('input', $task) ? $task['input'] : null,
+                'context' => isset($task['context']) ? $task['context'] : [],
             ];
         }
 
@@ -594,7 +616,7 @@ class JX_TaskEngine
 
         foreach ($tasks as $index => $task) {
             $fibers[$index] = new Fiber(function () use ($task) {
-                return $this->run($task['name'], $task['input']);
+                return $this->run($task['name'], $task['input'], $task['context']);
             });
         }
 

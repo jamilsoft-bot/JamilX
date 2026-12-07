@@ -297,6 +297,44 @@ Execution methods:
 
 All four methods return task results. Fiber-based methods require PHP 8.1 or newer.
 
+### Passing results between linked tasks
+
+A linked task receives the results of its completed dependencies in its optional
+second `$context` argument. The original `$input` value remains unchanged.
+The context includes the current `task_id` and a `dependencies` map keyed by
+dependency ID. Independent tasks receive an empty dependency map.
+
+```php
+function ValidateAccount($input, $context = [])
+{
+    return ['validated' => true, 'account' => $input];
+}
+
+function CreateAccount($input, $context = [])
+{
+    $validation = $context['dependencies']['validate'];
+    if (!$validation['validated']) {
+        throw new RuntimeException('Account validation failed.');
+    }
+
+    return ['created' => true, 'account' => $validation['account']];
+}
+
+$results = $TASK_ENGINE->linked([
+    ['id' => 'validate', 'name' => 'ValidateAccount', 'input' => $account],
+    [
+        'id' => 'create',
+        'name' => 'CreateAccount',
+        'input' => null,
+        'depends_on' => ['validate'],
+    ],
+]);
+```
+
+Class tasks can receive the same context through
+`execute($input, $context = [])`. Existing tasks that only declare one
+argument remain usable; tasks can ignore context when they do not need it.
+
 ### Task execution reports
 
 `run($taskName, $input)` continues to return the task's original value and
