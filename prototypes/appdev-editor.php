@@ -168,7 +168,7 @@ function appdev_editor_resolve_base(string $scope, string $category, ?string $ap
 
 function appdev_editor_normalize_filesystem_path(string $path): string
 {
-    return str_replace(['/', '\\\\'], DIRECTORY_SEPARATOR, $path);
+    return str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path);
 }
 
 function appdev_editor_path_is_within(string $base, string $path): bool
@@ -178,7 +178,7 @@ function appdev_editor_path_is_within(string $base, string $path): bool
 
     // Windows filesystems are case-insensitive by default. Normalize case
     // for comparisons while retaining the original path for filesystem calls.
-    if (DIRECTORY_SEPARATOR === '\\\\') {
+    if (DIRECTORY_SEPARATOR === '\\') {
         $base = strtolower($base);
         $path = strtolower($path);
     }
