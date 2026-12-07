@@ -9,9 +9,11 @@
 class JX_FileSystem
 {
     private $root;
-    public function __construct($root = null)
+    private $maxReadBytes;
+
+    public function __construct($root = null, $maxReadBytes = 104857600)
     {
-        $root = $root === null ? dirname(__DIR__, 2) : $root;
+        $root = $root === null ? '/data/' : $root;
         $realRoot = realpath($root);
 
         if ($realRoot === false || !is_dir($realRoot)) {
@@ -19,6 +21,7 @@ class JX_FileSystem
         }
 
         $this->root = rtrim($realRoot, DIRECTORY_SEPARATOR);
+        $this->maxReadBytes = max(1, (int) $maxReadBytes);
         if ($this->root === '') {
             $this->root = DIRECTORY_SEPARATOR;
         }
@@ -241,11 +244,17 @@ class JX_FileSystem
         return $entries;
     }
 
-    public function readFile($path)
+    public function readFile($path, $maxBytes = null)
     {
         $absolute = $this->resolvePath($path, false);
         if (!is_file($absolute) || !is_readable($absolute)) {
             throw new RuntimeException('File is not readable.');
+        }
+
+        $limit = $maxBytes === null ? $this->maxReadBytes : max(1, (int) $maxBytes);
+        $size = filesize($absolute);
+        if ($size !== false && $size > $limit) {
+            throw new RuntimeException('File exceeds the configured read limit.');
         }
 
         $contents = file_get_contents($absolute);
@@ -662,9 +671,9 @@ class JX_FileSystem
         return $this->isDirectory($path);
     }
 
-    public function getContents($path)
+    public function getContents($path, $maxBytes = null)
     {
-        return $this->readFile($path);
+        return $this->readFile($path, $maxBytes);
     }
 
     public function putContents($path, $contents, $overwrite = true, $createDirectories = false)
