@@ -41,6 +41,9 @@ class JX_PDF
         if ($size === null) {
             $width = $this->pageWidth;
             $height = $this->pageHeight;
+            if ($orientation === null) {
+                $orientation = $width > $height ? 'landscape' : 'portrait';
+            }
         } elseif (is_array($size) && count($size) === 2) {
             $width = (float) $size[0];
             $height = (float) $size[1];
