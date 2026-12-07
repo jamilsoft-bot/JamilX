@@ -116,9 +116,10 @@ class JX_PDF
         $page = &$this->pages[$this->currentPage];
         $baseline = $page['height'] - (float) $y;
         list($r, $g, $b) = $this->textColor;
+        $fontResource = array_search($this->font, $this->fonts, true) + 1;
         $page['commands'][] = sprintf(
-            "BT /F1 %.3F Tf %.4F %.4F %.4F rg 1 0 0 1 %.3F %.3F Tm (%s) Tj ET",
-            $this->fontSize, $r, $g, $b, (float) $x, $baseline, $escaped
+            "BT /F%d %.3F Tf %.4F %.4F %.4F rg 1 0 0 1 %.3F %.3F Tm (%s) Tj ET",
+            $fontResource, $this->fontSize, $r, $g, $b, (float) $x, $baseline, $escaped
         );
         return $this;
     }
