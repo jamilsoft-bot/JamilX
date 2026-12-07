@@ -666,7 +666,7 @@ function appdev_editor_generate_component(string $app, string $type, string $nam
 
     switch ($type) {
         case 'action':
-            $content = "<?php\n/**\n * {$safeDescription}\n */\nclass {$className} extends JX_Action implements JX_ActionI\n{\n    public function getAction()\n    {\n        include \"Apps/{$app}/containers/{$baseName}.php\";\n    }\n}\n";
+            $content = "<?php\n/**\n * {$safeDescription}\n */\nclass {$className} extends JX_Action implements JX_ActionI\n{\n    public function getAction()\n    {\n        // TODO: Implement this component.\n    }\n}\n";
             break;
         case 'service':
             $content = "<?php\n/**\n * {$safeDescription}\n */\nclass {$className} extends JX_Serivce implements JX_service\n{\n    public function main()\n    {\n        include \"Apps/{$app}/containers/{$baseName}.php\";\n    }\n}\n";
