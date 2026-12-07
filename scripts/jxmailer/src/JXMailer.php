@@ -115,8 +115,22 @@ final class JX_Mailer
     }
 
     /**
-     * Exposes the validated message as MIME for testing and later transport use.
-     * BCC addresses are deliberately excluded from MIME headers.
+     * Sends the current message through the configured SMTP server.
+     * The message remains composed after sending; call clear() before composing another.
+     */
+    public function send(): array
+    {
+        $mime = $this->buildMessage();
+        (new JX_SMTPTransport($this->config))->send($this->message, $mime);
+        return [
+            'success' => true,
+            'accepted' => true,
+            'recipients' => $this->getEnvelopeRecipients()
+        ];
+    }
+
+    /**
+     * Exposes the validated message as MIME for testing. BCC is excluded from headers.
      */
     public function buildMessage(): string
     {
