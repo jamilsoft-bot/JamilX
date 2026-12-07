@@ -9,9 +9,7 @@
 class JX_FileSystem
 {
     private $root;
-    private $maxReadBytes;
-
-    public function __construct($root = null, $maxReadBytes = 10485760)
+    public function __construct($root = null)
     {
         $root = $root === null ? dirname(__DIR__, 2) : $root;
         $realRoot = realpath($root);
@@ -24,7 +22,6 @@ class JX_FileSystem
         if ($this->root === '') {
             $this->root = DIRECTORY_SEPARATOR;
         }
-        $this->maxReadBytes = max(1, (int) $maxReadBytes);
     }
 
     public function root()
@@ -244,17 +241,11 @@ class JX_FileSystem
         return $entries;
     }
 
-    public function readFile($path, $maxBytes = null)
+    public function readFile($path)
     {
         $absolute = $this->resolvePath($path, false);
         if (!is_file($absolute) || !is_readable($absolute)) {
             throw new RuntimeException('File is not readable.');
-        }
-
-        $limit = $maxBytes === null ? $this->maxReadBytes : max(1, (int) $maxBytes);
-        $size = filesize($absolute);
-        if ($size !== false && $size > $limit) {
-            throw new RuntimeException('File exceeds the configured read limit.');
         }
 
         $contents = file_get_contents($absolute);
@@ -671,9 +662,9 @@ class JX_FileSystem
         return $this->isDirectory($path);
     }
 
-    public function getContents($path, $maxBytes = null)
+    public function getContents($path)
     {
-        return $this->readFile($path, $maxBytes);
+        return $this->readFile($path);
     }
 
     public function putContents($path, $contents, $overwrite = true, $createDirectories = false)
