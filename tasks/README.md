@@ -70,3 +70,24 @@ The current task context is forwarded by default. An explicit third argument to 
 - Task-to-task calls should go through `runTask()` or `$TASK_ENGINE->run()`, not direct method calls on another task class.
 
 See `tasks/demo/demo.php` for a minimal example.
+
+
+## Extension inspection tasks
+
+The following extension-specific tasks use the same executable class contract:
+
+| Task class | File | Purpose |
+|---|---|---|
+| `JXPDF_InspectTask` | `tasks/pdf/inspect.php` | Checks that the expected JXPDF source and documentation files exist and are readable. |
+| `JXMailer_InspectTask` | `tasks/jxmailer/inspect.php` | Checks that the expected JXMailer source and documentation files exist and are readable. |
+
+Run either task through the engine:
+
+```php
+$pdfReport = $TASK_ENGINE->run('JXPDF_InspectTask');
+$mailerReport = $TASK_ENGINE->run('JXMailer_InspectTask');
+```
+
+Both tasks return structured reports. They perform filesystem structure checks only. PHP syntax checks, PDF generation, SMTP/IMAP protocol tests, MIME validation, and controlled delivery are explicitly reported as not run; these tasks must not be treated as runtime verification or release approval.
+
+The `tasks/pdf/TASKS.md` and `tasks/jxmailer/TASKS.md` files are engineering checklists derived from the extension improvement plans. They are documentation, not Task Engine entrypoints. Executable class-based tasks must be PHP files that follow the `JX_TaskI` / `JX_Task` contract described above.
