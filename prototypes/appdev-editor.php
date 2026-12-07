@@ -186,6 +186,22 @@ function appdev_editor_path_is_within(string $base, string $path): bool
     return $path === $base || strpos($path, $base . DIRECTORY_SEPARATOR) === 0;
 }
 
+function appdev_editor_relative_path(string $base, string $path): string
+{
+    $base = rtrim(appdev_editor_normalize_filesystem_path($base), DIRECTORY_SEPARATOR);
+    $path = appdev_editor_normalize_filesystem_path($path);
+
+    if (!appdev_editor_path_is_within($base, $path)) {
+        return '';
+    }
+
+    if ($path === $base) {
+        return '';
+    }
+
+    return ltrim(substr($path, strlen($base)), DIRECTORY_SEPARATOR);
+}
+
 function appdev_editor_resolve_path(string $scope, string $category, ?string $app, string $relative): array
 {
     [$base, $baseError] = appdev_editor_resolve_base($scope, $category, $app);
@@ -324,7 +340,7 @@ function appdev_editor_list_entries(string $scope, string $category, ?string $ap
         }
 
         $fullPath = $target . '/' . $name;
-        $relative = ltrim(str_replace($base . '/', '', $fullPath), '/');
+        $relative = appdev_editor_relative_path($base, $fullPath);
         $isDir = is_dir($fullPath);
         $isFile = is_file($fullPath);
 
@@ -387,7 +403,7 @@ function appdev_editor_read_file(string $scope, string $category, ?string $app, 
 
     return [
         'success' => true,
-        'path' => ltrim(str_replace($base . '/', '', $target), '/'),
+        'path' => appdev_editor_relative_path($base, $target),
         'content' => $content,
         'size' => $size,
         'mtime' => (int) filemtime($target),
@@ -438,7 +454,7 @@ function appdev_editor_save_file(string $scope, string $category, ?string $app, 
 
     return [
         'success' => true,
-        'path' => ltrim(str_replace($base . '/', '', $target), '/'),
+        'path' => appdev_editor_relative_path($base, $target),
         'size' => (int) filesize($target),
         'mtime' => (int) filemtime($target),
         'hash' => sha1($content),
@@ -491,7 +507,7 @@ function appdev_editor_create(string $scope, string $category, ?string $app, str
 
     return [
         'success' => true,
-        'path' => ltrim(str_replace($base . '/', '', $target), '/'),
+        'path' => appdev_editor_relative_path($base, $target),
     ];
 }
 
@@ -528,7 +544,7 @@ function appdev_editor_rename(string $scope, string $category, ?string $app, str
 
     return [
         'success' => true,
-        'path' => ltrim(str_replace($base . '/', '', $newPath), '/'),
+        'path' => appdev_editor_relative_path($base, $newPath),
     ];
 }
 
