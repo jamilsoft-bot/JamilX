@@ -428,7 +428,7 @@ $apps = appdev_editor_get_apps();
         clearOpenFile();
         state.scope = el.scope.value;
         el.app.disabled = state.scope !== 'app';
-        el.generate.hidden = state.scope !== 'app';
+        el.generate.hidden = state.scope !== 'app' || !state.app;
         if (state.scope !== 'app') {
             state.app = '';
             el.app.value = '';
