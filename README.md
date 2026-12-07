@@ -373,6 +373,13 @@ The report variants collect per-task outcomes instead of stopping at the first t
 
 Each executed task report contains `success`, `task`, `result`, `error`, and `exception`. Linked reports are keyed by task ID and also include `task_id`. In linked report mode, successful dependency return values are passed to downstream tasks through `context['dependencies']`, matching the normal linked execution contract. A skipped task has a `DependencyFailed` error and lists the failed dependency IDs. These methods do not retry, roll back, or log failures. The original `sequential()`, `parallel()`, `stepByStep()`, and `linked()` methods retain their fail-fast behavior and existing return values.
 
+
+### Execution lifecycle status
+
+Report executions receive an `execution_id` and are tracked in memory by the Task Engine. Each task moves through `pending`, `running`, and a terminal state: `completed`, `failed`, or `skipped`. The overall execution state is `running`, `completed`, `failed`, or `completed_with_skips`.
+
+Use `getExecutionStatus($executionId)` to retrieve the current snapshot, including task states and timestamps. It returns `null` for an unknown ID. Use `clearExecutionStatus($executionId)` to remove a finished execution from memory; active executions cannot be cleared. The registry is process-local and is not persisted across requests or server restarts. Callers that need cross-request tracking should store the returned execution ID and status snapshots in their own storage.
+
 ### Task Engine responsibility and caller policies
 
 The Task Engine is an execution and coordination component, not an authorization

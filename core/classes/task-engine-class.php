@@ -13,6 +13,7 @@
 class JX_TaskEngine
 {
     private $taskDirectory;
+    private $executionRegistry = [];
 
     public function __construct()
     {
@@ -370,33 +371,33 @@ class JX_TaskEngine
      */
     public function runWithReport($taskName, $input = null, $context = [])
     {
+        $executionId = $this->beginExecution([
+            'task' => $taskName,
+        ]);
+
+        $this->updateExecutionTask($executionId, 'task', 'running');
+
         try {
             $result = $this->run($taskName, $input, $context);
-
-            return [
+            $report = [
                 'success' => true,
+                'status' => 'completed',
                 'task' => $taskName,
                 'result' => $result,
                 'error' => null,
                 'exception' => null,
+                'execution_id' => $executionId,
             ];
+            $this->updateExecutionTask($executionId, 'task', 'completed', $report);
         } catch (Throwable $exception) {
-            $cause = $exception;
-            while ($cause->getPrevious() !== null) {
-                $cause = $cause->getPrevious();
-            }
-
-            return [
-                'success' => false,
-                'task' => $taskName,
-                'result' => null,
-                'error' => [
-                    'type' => get_class($cause),
-                    'message' => $cause->getMessage(),
-                ],
-                'exception' => $exception,
-            ];
+            $report = $this->createExecutionReport($taskName, $exception);
+            $report['status'] = 'failed';
+            $report['execution_id'] = $executionId;
+            $this->updateExecutionTask($executionId, 'task', 'failed', $report);
         }
+
+        $this->finishExecution($executionId);
+        return $report;
     }
 
     /**
@@ -828,6 +829,112 @@ class JX_TaskEngine
             ],
             'exception' => $exception,
         ];
+    }
+
+    /**
+     * Register an execution and its task states in the in-memory registry.
+     */
+    private function beginExecution($tasks)
+    {
+        $executionId = 'jx_' . bin2hex(random_bytes(12));
+        $this->executionRegistry[$executionId] = [
+            'execution_id' => $executionId,
+            'status' => 'running',
+            'started_at' => microtime(true),
+            'finished_at' => null,
+            'tasks' => [],
+        ];
+
+        foreach ($tasks as $key => $taskName) {
+            $this->executionRegistry[$executionId]['tasks'][$key] = [
+                'task' => $taskName,
+                'status' => 'pending',
+                'started_at' => null,
+                'finished_at' => null,
+                'report' => null,
+            ];
+        }
+
+        return $executionId;
+    }
+
+    /**
+     * Update one task's lifecycle state.
+     */
+    private function updateExecutionTask($executionId, $taskKey, $status, $report = null)
+    {
+        if (!isset($this->executionRegistry[$executionId]['tasks'][$taskKey])) {
+            return;
+        }
+
+        $task =& $this->executionRegistry[$executionId]['tasks'][$taskKey];
+        $task['status'] = $status;
+
+        if ($status === 'running' && $task['started_at'] === null) {
+            $task['started_at'] = microtime(true);
+        }
+
+        if (in_array($status, ['completed', 'failed', 'skipped'], true)) {
+            $task['finished_at'] = microtime(true);
+            $task['report'] = $report;
+        }
+
+        unset($task);
+    }
+
+    /**
+     * Mark an execution complete after all registered tasks reach terminal states.
+     */
+    private function finishExecution($executionId)
+    {
+        if (!isset($this->executionRegistry[$executionId])) {
+            return;
+        }
+
+        $hasFailure = false;
+        $hasSkipped = false;
+        foreach ($this->executionRegistry[$executionId]['tasks'] as $task) {
+            if ($task['status'] === 'failed') {
+                $hasFailure = true;
+            } elseif ($task['status'] === 'skipped') {
+                $hasSkipped = true;
+            }
+        }
+
+        $this->executionRegistry[$executionId]['status'] = $hasFailure
+            ? 'failed'
+            : ($hasSkipped ? 'completed_with_skips' : 'completed');
+        $this->executionRegistry[$executionId]['finished_at'] = microtime(true);
+    }
+
+    /**
+     * Retrieve a snapshot of an execution and its task lifecycle states.
+     */
+    public function getExecutionStatus($executionId)
+    {
+        if (!is_string($executionId) || !isset($this->executionRegistry[$executionId])) {
+            return null;
+        }
+
+        return $this->executionRegistry[$executionId];
+    }
+
+    /**
+     * Remove a completed execution from the in-memory registry.
+     * Running executions cannot be cleared.
+     */
+    public function clearExecutionStatus($executionId)
+    {
+        if (!is_string($executionId) || !isset($this->executionRegistry[$executionId])) {
+            return false;
+        }
+
+        if ($this->executionRegistry[$executionId]['finished_at'] === null) {
+            return false;
+        }
+
+        unset($this->executionRegistry[$executionId]);
+        return true;
     }
 
     /**
