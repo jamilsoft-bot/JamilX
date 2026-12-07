@@ -107,10 +107,9 @@ Create `actions/appdev-editor.php` with:
 
 - `class appdeveditor extends JX_Action implements JX_ActionI`
   - renders `containers/appdev/editor.php`
-- `class appdeveditorapi extends JX_Action implements JX_ActionI`
-  - checks auth/role
-  - routes `op` to handlers
-  - returns JSON
+- `class appdeveditorapi` dispatches each API operation to a dedicated class-based action.
+- Dedicated operation classes: `appdeveditorbootstrap`, `appdeveditorlist`, `appdeveditorread`, `appdeveditorsave`, `appdeveditorcreate`, `appdeveditorrename`, and `appdeveditordelete`.
+- Shared endpoint behavior is provided by an abstract class-based base; action-specific request handling and responses stay inside each operation class.
 
 ### 3. Service integration
 Update `services/appdev.php`:
