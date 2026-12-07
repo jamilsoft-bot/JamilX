@@ -55,7 +55,9 @@ final class JX_SMTPTransport
             $wire = rtrim($wire, "\r\n") . "\r\n.\r\n";
             $this->writeAll($wire);
             $this->expect([250], 'message acceptance');
-            $this->command('QUIT', [221, 250], 'QUIT');
+            // Delivery is already accepted. QUIT is best-effort and must not
+            // turn an accepted message into a reported delivery failure.
+            try { $this->command('QUIT', [221, 250], 'QUIT'); } catch (Throwable $ignored) {}
         } finally {
             $this->close();
         }
@@ -114,6 +116,10 @@ final class JX_SMTPTransport
 
     private function authenticate(): void
     {
+        if ($this->config['security'] === 'none') {
+            throw new JX_MailerException('SMTP authentication requires STARTTLS or implicit TLS.', 'SMTP_AUTH_REQUIRES_TLS');
+        }
+
         $auth = $this->capabilities['AUTH'] ?? [];
         $auth = array_map('strtoupper', $auth);
         $username = $this->config['username'];
