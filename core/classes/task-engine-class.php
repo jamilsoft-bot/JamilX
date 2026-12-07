@@ -294,18 +294,54 @@ class JX_TaskEngine
     }
 
     /**
-     * Resolve a task now; invocation is added in the execution phase.
+     * Resolve and execute a task function or task class.
      *
-     * @param string $taskName PHP function or class name.
+     * Function tasks receive $input as their only argument. Class tasks are
+     * instantiated without constructor arguments and must expose a public
+     * execute($input) method.
+     *
+     * The task's return value is returned unchanged. Execution failures are
+     * re-thrown with task context and the original Throwable as the cause.
+     *
+     * @param string $taskName PHP function name or class name.
      * @param mixed $input Task input.
      * @return mixed
      */
     public function run($taskName, $input = null)
     {
-        $this->resolve($taskName);
+        $task = $this->resolve($taskName);
 
-        throw new BadMethodCallException(
-            'Task resolution is available. Task invocation will be implemented in the next phase.'
-        );
+        try {
+            if ($task['type'] === 'function') {
+                if (!is_callable($task['name'])) {
+                    throw new RuntimeException('Resolved task function is not callable.');
+                }
+
+                return call_user_func($task['name'], $input);
+            }
+
+            $reflection = new ReflectionClass($task['name']);
+            if (!$reflection->isInstantiable()) {
+                throw new RuntimeException('Task class is not instantiable.');
+            }
+
+            if (!$reflection->hasMethod('execute')) {
+                throw new RuntimeException('Task class must define a public execute($input) method.');
+            }
+
+            $execute = $reflection->getMethod('execute');
+            if (!$execute->isPublic()) {
+                throw new RuntimeException('Task class execute($input) method must be public.');
+            }
+
+            $instance = $reflection->newInstance();
+            return $instance->execute($input);
+        } catch (Throwable $exception) {
+            throw new RuntimeException(
+                'Task execution failed for "' . $task['name'] . '": ' . $exception->getMessage(),
+                0,
+                $exception
+            );
+        }
     }
 }
