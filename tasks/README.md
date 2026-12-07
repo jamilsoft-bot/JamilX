@@ -24,6 +24,25 @@ class CreateInvoiceTask extends JX_Task implements JX_TaskI
 
 The class must be instantiable without constructor arguments. Put the task operation in the protected `handle()` method; the inherited public `execute($input, $context = [])` method is the Task Engine entrypoint.
 
+## Database table creation task
+
+JamilX includes `JX_CreateTableTask` in `tasks/database/create-table.php`. It creates a MySQL table through the existing `Create_db_table()` helper.
+
+```php
+$result = $TASK_ENGINE->run('JX_CreateTableTask', [
+    'table' => 'students',
+    'columns' => [
+        ['name' => 'name', 'type' => 'VARCHAR', 'length' => 120, 'nullable' => false],
+        ['name' => 'age', 'type' => 'INT'],
+        ['name' => 'active', 'type' => 'TINYINT', 'length' => 1]
+    ]
+]);
+```
+
+Supported types: `INT`, `BIGINT`, `SMALLINT`, `TINYINT`, `VARCHAR`, `CHAR`, `TEXT`, `LONGTEXT`, `DATE`, `DATETIME`, `TIMESTAMP`, `DECIMAL`, `FLOAT`, `DOUBLE`, and `BOOLEAN`.
+
+The task validates table and column identifiers and accepts structured column definitions rather than raw SQL fragments. The framework helper automatically adds an auto-incrementing `id` column and a `date` timestamp column. The configured database connection from `.env` must be available.
+
 ## Run it from the architecture
 
 Services, Actions, and Prototypes can call the engine using the same interface:
