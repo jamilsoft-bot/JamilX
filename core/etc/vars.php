@@ -18,5 +18,6 @@ $JXDashboard = new JX_Dashboard();
 $JXD_sidebar = new JX_DSidebar();
 $User = new JX_User();
 $JX_FileSystem = new JX_FileSystem();
+$TASK_ENGINE = new JX_TaskEngine();
 $ENV = parse_ini_file(".env");
 
