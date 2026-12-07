@@ -13,7 +13,7 @@ class JX_FileSystem
 
     public function __construct($root = null, $maxReadBytes = 104857600)
     {
-        $root = $root === null ? '/data/' : $root;
+        $root = $root === null ? 'data/' : $root;
         $realRoot = realpath($root);
 
         if ($realRoot === false || !is_dir($realRoot)) {
