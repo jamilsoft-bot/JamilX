@@ -141,6 +141,7 @@ class appdeveditorapi extends appdeveditorendpoint
             'create' => appdeveditorcreate::class,
             'rename' => appdeveditorrename::class,
             'delete' => appdeveditordelete::class,
+            'generate' => appdeveditorgenerate::class,
         ];
 
         if (!isset($actions[$operation])) {
@@ -304,5 +305,30 @@ class appdeveditordelete extends appdeveditorendpoint
             appdev_editor_audit('delete', $scope, $category, $app, (string) ($data['path'] ?? ''), $result);
         }
         $this->respond($result, $result['success'] ? 200 : 400);
+    }
+}
+
+
+class appdeveditorgenerate extends appdeveditorendpoint
+{
+    public function getAction()
+    {
+        $data = $this->requestData();
+        if (!$this->requestIsValid() || !$this->canAccess() || !$this->requirePost($data)) {
+            return;
+        }
+
+        $app = trim((string) ($data['app'] ?? ''));
+        $type = strtolower((string) ($data['type'] ?? ''));
+        $name = trim((string) ($data['name'] ?? ''));
+        $description = trim((string) ($data['description'] ?? ''));
+
+        if (($data['scope'] ?? 'app') !== 'app') {
+            $this->respond(['success' => false, 'error' => 'Generators are available only in App scope.'], 400);
+            return;
+        }
+
+        $result = appdev_editor_generate_component($app, $type, $name, $description);
+        $this->respond($result, $result['success'] ? 201 : 400);
     }
 }

@@ -14,6 +14,7 @@ $apps = appdev_editor_get_apps();
         </div>
 
         <div class="flex items-center gap-2">
+            <button id="editor-generate" class="rounded-lg border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-100" hidden>Generate Component</button>
             <button id="editor-new-file" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100">New File</button>
             <button id="editor-new-folder" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100">New Folder</button>
             <button id="editor-rename" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100">Rename</button>
@@ -78,6 +79,43 @@ $apps = appdev_editor_get_apps();
     </div>
 </div>
 
+<div id="editor-generator-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200">
+        <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+            <div>
+                <h2 class="font-semibold text-slate-800">App Component Generator</h2>
+                <p class="text-xs text-slate-500 mt-1">Create a framework-ready file inside the selected app.</p>
+            </div>
+            <button id="editor-generator-close" type="button" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100">✕</button>
+        </div>
+        <form id="editor-generator-form" class="space-y-4 p-5">
+            <div>
+                <label for="editor-generator-type" class="block text-xs font-semibold text-slate-600 mb-1">Component type</label>
+                <select id="editor-generator-type" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="action">Action</option>
+                    <option value="prototype">Prototype</option>
+                    <option value="service">Service</option>
+                    <option value="container">Container</option>
+                </select>
+            </div>
+            <div>
+                <label for="editor-generator-name" class="block text-xs font-semibold text-slate-600 mb-1">Name</label>
+                <input id="editor-generator-name" required pattern="[A-Za-z][A-Za-z0-9_-]*" maxlength="64" placeholder="e.g. UserProfile" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <p class="mt-1 text-xs text-slate-500">Starts with a letter; use letters, numbers, underscores or hyphens.</p>
+            </div>
+            <div>
+                <label for="editor-generator-description" class="block text-xs font-semibold text-slate-600 mb-1">Description (optional)</label>
+                <textarea id="editor-generator-description" rows="2" maxlength="240" placeholder="What does this component do?" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+            </div>
+            <p id="editor-generator-status" class="text-xs text-slate-500" aria-live="polite"></p>
+            <div class="flex justify-end gap-2">
+                <button id="editor-generator-cancel" type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+                <button id="editor-generator-submit" type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Generate</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
 (() => {
     const state = {
@@ -107,7 +145,15 @@ $apps = appdev_editor_get_apps();
         newFile: document.getElementById('editor-new-file'),
         newFolder: document.getElementById('editor-new-folder'),
         rename: document.getElementById('editor-rename'),
-        del: document.getElementById('editor-delete')
+        del: document.getElementById('editor-delete'),
+        generate: document.getElementById('editor-generate'),
+        generatorModal: document.getElementById('editor-generator-modal'),
+        generatorForm: document.getElementById('editor-generator-form'),
+        generatorType: document.getElementById('editor-generator-type'),
+        generatorName: document.getElementById('editor-generator-name'),
+        generatorDescription: document.getElementById('editor-generator-description'),
+        generatorStatus: document.getElementById('editor-generator-status'),
+        generatorSubmit: document.getElementById('editor-generator-submit')
     };
 
     function setStatus(message, bad = false) {
@@ -382,6 +428,7 @@ $apps = appdev_editor_get_apps();
         clearOpenFile();
         state.scope = el.scope.value;
         el.app.disabled = state.scope !== 'app';
+        el.generate.hidden = state.scope !== 'app' || !state.app;
         if (state.scope !== 'app') {
             state.app = '';
             el.app.value = '';
@@ -399,6 +446,7 @@ $apps = appdev_editor_get_apps();
 
         clearOpenFile();
         state.app = el.app.value;
+        el.generate.hidden = state.scope !== 'app' || !state.app;
         state.path = '';
         state.selected = null;
         await loadList();
@@ -419,6 +467,75 @@ $apps = appdev_editor_get_apps();
         });
     });
 
+    function closeGenerator() {
+        el.generatorModal.classList.add('hidden');
+        el.generatorModal.classList.remove('flex');
+        el.generatorStatus.textContent = '';
+    }
+
+    function openGenerator() {
+        if (state.scope !== 'app' || !state.app) {
+            setStatus('Select an app before generating a component.', true);
+            return;
+        }
+        el.generatorForm.reset();
+        el.generatorModal.classList.remove('hidden');
+        el.generatorModal.classList.add('flex');
+        el.generatorName.focus();
+    }
+
+    async function generateComponent(event) {
+        event.preventDefault();
+        if (!guardDirty()) return;
+        if (state.scope !== 'app' || !state.app) {
+            el.generatorStatus.textContent = 'Select an app first.';
+            return;
+        }
+
+        const type = el.generatorType.value;
+        const name = el.generatorName.value.trim();
+        el.generatorSubmit.disabled = true;
+        el.generatorStatus.textContent = 'Generating component...';
+
+        try {
+            const res = await apiPost('generate', {
+                scope: 'app',
+                app: state.app,
+                type,
+                name,
+                description: el.generatorDescription.value.trim()
+            });
+            if (!res.success) {
+                el.generatorStatus.textContent = res.error || 'Generation failed.';
+                return;
+            }
+
+            const categories = {
+                action: 'actions',
+                prototype: 'prototypes',
+                service: 'services',
+                container: 'containers'
+            };
+            clearOpenFile();
+            state.category = categories[type];
+            state.path = '';
+            state.selected = res.path;
+            document.querySelectorAll('.editor-category-btn').forEach(btn => {
+                const active = btn.dataset.category === state.category;
+                btn.classList.toggle('ring-2', active);
+                btn.classList.toggle('ring-blue-500', active);
+            });
+            closeGenerator();
+            await loadList();
+            await openFile(res.path);
+            setStatus(`${type[0].toUpperCase() + type.slice(1)} generated: ${res.path}`);
+        } catch (error) {
+            el.generatorStatus.textContent = 'Generation request failed. Try again.';
+        } finally {
+            el.generatorSubmit.disabled = false;
+        }
+    }
+
     el.filter.addEventListener('input', () => renderTree(state.entries));
 
     el.up.addEventListener('click', async () => {
@@ -437,6 +554,13 @@ $apps = appdev_editor_get_apps();
     });
 
     el.save.addEventListener('click', saveFile);
+    el.generate.addEventListener('click', openGenerator);
+    el.generatorForm.addEventListener('submit', generateComponent);
+    document.getElementById('editor-generator-close').addEventListener('click', closeGenerator);
+    document.getElementById('editor-generator-cancel').addEventListener('click', closeGenerator);
+    el.generatorModal.addEventListener('click', event => {
+        if (event.target === el.generatorModal) closeGenerator();
+    });
     el.newFile.addEventListener('click', () => createItem('file'));
     el.newFolder.addEventListener('click', () => createItem('dir'));
     el.rename.addEventListener('click', renameItem);
