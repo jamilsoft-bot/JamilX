@@ -10,12 +10,9 @@ class JX_TaskEngine
 {
     private $taskDirectory;
 
-    public function __construct($taskDirectory = null)
+    public function __construct()
     {
-        $directory = $taskDirectory === null
-            ? dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'tasks'
-            : $taskDirectory;
-
+        $directory = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'tasks';
         $realDirectory = realpath($directory);
         if ($realDirectory === false || !is_dir($realDirectory)) {
             throw new RuntimeException('The JamilX tasks directory does not exist.');
