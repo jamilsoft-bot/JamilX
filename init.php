@@ -14,14 +14,6 @@ foreach($hooks as $gets){
 }
 
 JX_State();
-// $scripts = scandir("scripts/");
-// unset($scripts[0]);
-// unset($scripts[1]);
-
-// foreach($scripts as $gets){
-//     include "scripts/$gets/$gets.php";
-// }
-
 $systemApps = $Apps->Get_Installed_Apps();
 foreach($systemApps as $apps){
     $appname = $apps['app_name'];
