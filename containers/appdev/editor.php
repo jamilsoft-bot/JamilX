@@ -152,12 +152,19 @@ $apps = appdev_editor_get_apps();
                 row.classList.add('bg-blue-50', 'border-blue-200');
             }
 
-            row.innerHTML = `<div class="flex items-center justify-between gap-2">
-                <span class="text-sm ${item.type === 'dir' ? 'font-semibold text-slate-800' : 'text-slate-700'}">
-                    <i class="fas ${item.type === 'dir' ? 'fa-folder text-amber-500' : 'fa-file-code text-blue-500'} mr-2"></i>${item.name}
-                </span>
-                <span class="text-[11px] text-slate-400">${item.type}</span>
-            </div>`;
+            const line = document.createElement('div');
+            line.className = 'flex items-center justify-between gap-2';
+            const name = document.createElement('span');
+            name.className = `text-sm ${item.type === 'dir' ? 'font-semibold text-slate-800' : 'text-slate-700'}`;
+            const icon = document.createElement('i');
+            icon.className = `fas ${item.type === 'dir' ? 'fa-folder text-amber-500' : 'fa-file-code text-blue-500'} mr-2`;
+            name.appendChild(icon);
+            name.appendChild(document.createTextNode(item.name));
+            const type = document.createElement('span');
+            type.className = 'text-[11px] text-slate-400';
+            type.textContent = item.type;
+            line.append(name, type);
+            row.appendChild(line);
 
             row.addEventListener('click', async () => {
                 state.selected = item.path;
@@ -236,7 +243,8 @@ $apps = appdev_editor_get_apps();
             category: state.category,
             app: state.app,
             path: state.openFile,
-            content: el.textarea.value
+            content: el.textarea.value,
+            expectedHash: state.contentHash
         });
 
         if (!res.success) {
@@ -250,11 +258,23 @@ $apps = appdev_editor_get_apps();
         await loadList();
     }
 
+    function clearOpenFile() {
+        state.openFile = null;
+        state.contentHash = null;
+        state.dirty = false;
+        el.textarea.value = '';
+        el.currentFile.textContent = 'No file open';
+    }
+
     function guardDirty() {
         if (!state.dirty) {
             return true;
         }
-        return window.confirm('You have unsaved changes. Continue without saving?');
+        if (!window.confirm('You have unsaved changes. Discard them and continue?')) {
+            return false;
+        }
+        clearOpenFile();
+        return true;
     }
 
     function parentPath(path) {
@@ -287,6 +307,7 @@ $apps = appdev_editor_get_apps();
     }
 
     async function renameItem() {
+        if (!guardDirty()) return;
         if (!state.selected) {
             setStatus('Select an item to rename.', true);
             return;
@@ -312,6 +333,9 @@ $apps = appdev_editor_get_apps();
         if (state.openFile === state.selected) {
             state.openFile = res.path;
             el.currentFile.textContent = res.path;
+        } else if (state.openFile && state.openFile.startsWith(state.selected + '/')) {
+            state.openFile = res.path + state.openFile.slice(state.selected.length);
+            el.currentFile.textContent = res.path;
         }
 
         state.selected = res.path;
@@ -320,6 +344,7 @@ $apps = appdev_editor_get_apps();
     }
 
     async function deleteItem() {
+        if (!guardDirty()) return;
         if (!state.selected) {
             setStatus('Select an item to delete.', true);
             return;
@@ -340,10 +365,7 @@ $apps = appdev_editor_get_apps();
         }
 
         if (state.openFile === state.selected) {
-            state.openFile = null;
-            state.dirty = false;
-            el.textarea.value = '';
-            el.currentFile.textContent = 'No file open';
+            clearOpenFile();
         }
 
         state.selected = null;
@@ -357,6 +379,7 @@ $apps = appdev_editor_get_apps();
             return;
         }
 
+        clearOpenFile();
         state.scope = el.scope.value;
         el.app.disabled = state.scope !== 'app';
         if (state.scope !== 'app') {
@@ -374,6 +397,7 @@ $apps = appdev_editor_get_apps();
             return;
         }
 
+        clearOpenFile();
         state.app = el.app.value;
         state.path = '';
         state.selected = null;
@@ -387,6 +411,7 @@ $apps = appdev_editor_get_apps();
             document.querySelectorAll('.editor-category-btn').forEach(b => b.classList.remove('ring-2', 'ring-blue-500'));
             btn.classList.add('ring-2', 'ring-blue-500');
 
+            clearOpenFile();
             state.category = btn.dataset.category;
             state.path = '';
             state.selected = null;
@@ -398,6 +423,7 @@ $apps = appdev_editor_get_apps();
 
     el.up.addEventListener('click', async () => {
         if (!guardDirty()) return;
+        clearOpenFile();
         state.path = parentPath(state.path);
         state.selected = null;
         await loadList();
