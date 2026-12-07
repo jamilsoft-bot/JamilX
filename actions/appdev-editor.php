@@ -69,7 +69,7 @@ abstract class appdeveditorendpoint extends JX_Action implements JX_ActionI
         return [$scope, $category, is_string($app) ? $app : null];
     }
 
-    protected function operationData(): array
+    protected function operationData(): ?array
     {
         global $Url;
 
@@ -185,9 +185,6 @@ class appdeveditorlist extends appdeveditorendpoint
         [$data, $scope, $category, $app, $Url] = $operationData;
         $path = (string) ($Url->get('path') ?? ($data['path'] ?? ''));
         $result = appdev_editor_list_entries($scope, $category, $app, $path);
-        if ($result['success']) {
-            appdev_editor_audit('delete', $scope, $category, $app, (string) ($data['path'] ?? ''), $result);
-        }
         $this->respond($result, $result['success'] ? 200 : 400);
     }
 }
@@ -302,6 +299,9 @@ class appdeveditordelete extends appdeveditorendpoint
             $app,
             (string) ($data['path'] ?? '')
         );
+        if ($result['success']) {
+            appdev_editor_audit('delete', $scope, $category, $app, (string) ($data['path'] ?? ''), $result);
+        }
         $this->respond($result, $result['success'] ? 200 : 400);
     }
 }
