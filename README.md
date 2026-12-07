@@ -361,6 +361,18 @@ The report method does not log, retry, roll back, or apply approval rules; those
 decisions remain with the caller. Existing execution methods keep their current
 return values and fail-fast exception behavior.
 
+
+### Batch execution reports
+
+The report variants collect per-task outcomes instead of stopping at the first task failure:
+
+- `sequentialWithReport($tasks)`: continues to later entries after a failure.
+- `parallelWithReport($tasks)`: collects each Fiber task's report while allowing other tasks to finish.
+- `stepByStepWithReport($steps)`: reports each stage and continues with later stages after failures.
+- `linkedWithReport($tasks)`: continues independent branches; tasks depending on a failed or skipped task are marked with `skipped => true` and are not executed.
+
+Each executed task report contains `success`, `task`, `result`, `error`, and `exception`. Linked reports are keyed by task ID and also include `task_id`. In linked report mode, successful dependency return values are passed to downstream tasks through `context['dependencies']`, matching the normal linked execution contract. A skipped task has a `DependencyFailed` error and lists the failed dependency IDs. These methods do not retry, roll back, or log failures. The original `sequential()`, `parallel()`, `stepByStep()`, and `linked()` methods retain their fail-fast behavior and existing return values.
+
 ### Task Engine responsibility and caller policies
 
 The Task Engine is an execution and coordination component, not an authorization

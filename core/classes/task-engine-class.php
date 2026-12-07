@@ -574,6 +574,263 @@ class JX_TaskEngine
     }
 
     /**
+     * Execute sequentially while collecting each task's outcome.
+     * Failed tasks do not prevent later entries from running.
+     */
+    public function sequentialWithReport($tasks)
+    {
+        $tasks = $this->validateTaskCollection($tasks);
+        $reports = [];
+
+        foreach ($tasks as $index => $task) {
+            $reports[$index] = $this->runWithReport(
+                $task['name'],
+                $task['input'],
+                $task['context']
+            );
+        }
+
+        return $reports;
+    }
+
+    /**
+     * Execute a Fiber batch and collect outcomes without aborting on a task failure.
+     */
+    public function parallelWithReport($tasks)
+    {
+        if (!class_exists('Fiber')) {
+            throw new RuntimeException('JamilX parallel execution requires PHP 8.1 or newer with Fibers.');
+        }
+
+        $tasks = $this->validateTaskCollection($tasks);
+        $fibers = [];
+        $reports = [];
+
+        foreach ($tasks as $index => $task) {
+            $fibers[$index] = new Fiber(function () use ($task) {
+                return $this->runWithReport(
+                    $task['name'],
+                    $task['input'],
+                    $task['context']
+                );
+            });
+        }
+
+        foreach ($fibers as $index => $fiber) {
+            try {
+                $fiber->start();
+                if ($fiber->isTerminated()) {
+                    $reports[$index] = $fiber->getReturn();
+                }
+            } catch (Throwable $exception) {
+                $reports[$index] = $this->createExecutionReport(
+                    $tasks[$index]['name'],
+                    $exception
+                );
+            }
+        }
+
+        do {
+            $hasSuspendedFiber = false;
+            foreach ($fibers as $index => $fiber) {
+                if (!$fiber->isSuspended()) {
+                    continue;
+                }
+
+                $hasSuspendedFiber = true;
+                try {
+                    $fiber->resume();
+                    if ($fiber->isTerminated()) {
+                        $reports[$index] = $fiber->getReturn();
+                    }
+                } catch (Throwable $exception) {
+                    $reports[$index] = $this->createExecutionReport(
+                        $tasks[$index]['name'],
+                        $exception
+                    );
+                }
+            }
+        } while ($hasSuspendedFiber);
+
+        ksort($reports);
+        return $reports;
+    }
+
+    /**
+     * Execute ordered stages and report every task outcome.
+     * Later stages still run after a failed earlier stage.
+     */
+    public function stepByStepWithReport($steps)
+    {
+        if (!is_array($steps)) {
+            throw new InvalidArgumentException('Steps must be an array of task stages.');
+        }
+
+        $reports = [];
+        foreach ($steps as $stageIndex => $stage) {
+            $reports[$stageIndex] = $this->parallelWithReport($stage);
+        }
+
+        return $reports;
+    }
+
+    /**
+     * Execute dependency-linked tasks while preserving partial results.
+     * Tasks whose dependencies failed or were skipped are marked as skipped.
+     */
+    public function linkedWithReport($tasks)
+    {
+        if (!is_array($tasks)) {
+            throw new InvalidArgumentException('Linked tasks must be an array.');
+        }
+
+        $pending = [];
+        foreach ($tasks as $task) {
+            if (!is_array($task) ||
+                !isset($task['id']) || !is_string($task['id']) || trim($task['id']) === '' ||
+                !isset($task['name']) || !is_string($task['name'])) {
+                throw new InvalidArgumentException('Each linked task requires a non-empty string id and task name.');
+            }
+
+            $id = $task['id'];
+            if (array_key_exists($id, $pending)) {
+                throw new InvalidArgumentException('Duplicate linked task ID: ' . $id);
+            }
+
+            $dependencies = isset($task['depends_on']) ? $task['depends_on'] : [];
+            if (!is_array($dependencies)) {
+                throw new InvalidArgumentException('depends_on must be an array of task IDs.');
+            }
+
+            $context = isset($task['context']) ? $task['context'] : [];
+            if (!is_array($context)) {
+                throw new InvalidArgumentException('Linked task context must be an array.');
+            }
+
+            $pending[$id] = [
+                'id' => $id,
+                'name' => $task['name'],
+                'input' => array_key_exists('input', $task) ? $task['input'] : null,
+                'context' => $context,
+                'depends_on' => array_values(array_unique($dependencies)),
+            ];
+        }
+
+        foreach ($pending as $id => $task) {
+            foreach ($task['depends_on'] as $dependency) {
+                if (!is_string($dependency) || !array_key_exists($dependency, $pending)) {
+                    throw new InvalidArgumentException('Task "' . $id . '" depends on an unknown task ID.');
+                }
+                if ($dependency === $id) {
+                    throw new InvalidArgumentException('A linked task cannot depend on itself: ' . $id);
+                }
+            }
+        }
+
+        $reports = [];
+        while (count($pending) > 0) {
+            $ready = [];
+            $skipped = [];
+
+            foreach ($pending as $id => $task) {
+                $complete = true;
+                $dependencyReports = [];
+                foreach ($task['depends_on'] as $dependency) {
+                    if (!array_key_exists($dependency, $reports)) {
+                        $complete = false;
+                        break;
+                    }
+                    $dependencyReports[$dependency] = $reports[$dependency];
+                }
+
+                if (!$complete) {
+                    continue;
+                }
+
+                $failedDependencies = [];
+                foreach ($dependencyReports as $dependency => $report) {
+                    if (!$report['success']) {
+                        $failedDependencies[] = $dependency;
+                    }
+                }
+
+                if (count($failedDependencies) > 0) {
+                    $skipped[$id] = [
+                        'success' => false,
+                        'skipped' => true,
+                        'task' => $task['name'],
+                        'result' => null,
+                        'error' => [
+                            'type' => 'DependencyFailed',
+                            'message' => 'Task skipped because one or more dependencies did not succeed.',
+                            'dependencies' => $failedDependencies,
+                        ],
+                        'exception' => null,
+                    ];
+                    continue;
+                }
+
+                $context = $task['context'];
+                $context['task_id'] = $id;
+                $context['dependencies'] = [];
+                foreach ($dependencyReports as $dependency => $report) {
+                    $context['dependencies'][$dependency] = $report['result'];
+                }
+
+                $ready[$id] = [
+                    'name' => $task['name'],
+                    'input' => $task['input'],
+                    'context' => $context,
+                ];
+            }
+
+            foreach ($skipped as $id => $report) {
+                $reports[$id] = $report;
+                unset($pending[$id]);
+            }
+
+            if (count($ready) > 0) {
+                $batchReports = $this->parallelWithReport(array_values($ready));
+                $position = 0;
+                foreach (array_keys($ready) as $id) {
+                    $reports[$id] = $batchReports[$position];
+                    $reports[$id]['task_id'] = $id;
+                    unset($pending[$id]);
+                    $position++;
+                }
+            }
+
+            if (count($ready) === 0 && count($skipped) === 0) {
+                throw new RuntimeException('Linked task dependencies contain a cycle.');
+            }
+        }
+
+        return $reports;
+    }
+
+    /**
+     * Build a standard failure report from an exception.
+     */
+    private function createExecutionReport($taskName, Throwable $exception)
+    {
+        $cause = $exception;
+        while ($cause->getPrevious() !== null) {
+            $cause = $cause->getPrevious();
+        }
+
+        return [
+            'success' => false,
+            'task' => $taskName,
+            'result' => null,
+            'error' => [
+                'type' => get_class($cause),
+                'message' => $cause->getMessage(),
+            ],
+            'exception' => $exception,
+        ];
+    }
+
+    /**
      * Validate the shared task-entry structure.
      *
      * @param mixed $tasks
