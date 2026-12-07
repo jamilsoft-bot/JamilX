@@ -21,7 +21,7 @@ class CreateInvoiceTask extends JX_Task implements JX_TaskI
     }
 }
 ```
-
+ 
 The class must be instantiable without constructor arguments. Put the task operation in the protected `handle()` method; the inherited public `execute($input, $context = [])` method is the Task Engine entrypoint.
 
 ## Run it from the architecture

@@ -124,7 +124,7 @@ abstract class JX_Task implements JX_TaskI
     {
         return $this->input;
     }
-
+ 
     protected function getContext()
     {
         return $this->context;

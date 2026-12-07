@@ -14,3 +14,4 @@ class JX_DemoTask extends JX_Task implements JX_TaskI
         ];
     }
 }
+ 
