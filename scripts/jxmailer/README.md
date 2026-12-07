@@ -13,7 +13,7 @@ SMTP delivery supports EHLO, STARTTLS, implicit TLS, AUTH PLAIN/LOGIN when adver
 - PHP 8.1+
 - Native PHP functions
 - `iconv` is needed for non-ASCII encoded subject lines and display names.
-- OpenSSL will be required for the planned TLS SMTP transports.
+- OpenSSL is required for SMTP TLS/STARTTLS and IMAP TLS/STARTTLS connections.
 
 No Composer package or JamilX framework class is required.
 
