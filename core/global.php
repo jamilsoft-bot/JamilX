@@ -10,7 +10,7 @@ foreach($configs as $gets){
 }
 
 
-
+ 
 
 //classes
 $classes = scandir("system/classes/");

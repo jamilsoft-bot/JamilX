@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Public JXMailer facade. SMTP delivery is added in the transport milestone.
+ * Public JXMailer facade. 
  */
 final class JX_Mailer
 {

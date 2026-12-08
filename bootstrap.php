@@ -8,9 +8,6 @@ require_once "bootstrap/bootstrap.php";
  * Each extension lives in scripts/<extension-name>/ and is bootstrapped
  * by scripts/<extension-name>/<extension-name>.php.
  *
- * Scripts are plain PHP extensions: they do not need to extend or depend
- * on JamilX classes. Their functions, classes and variables are available
- * to the rest of the request after they are loaded.
  */
 $scriptsDirectory = __DIR__ . DIRECTORY_SEPARATOR . 'scripts';
 

@@ -3,8 +3,6 @@
 /**
  * Lightweight PDF document builder.
  *
- * Coordinates are measured in PDF points (1/72 inch) from the top-left
- * corner of each page. Text y-coordinates refer to the text baseline.
  */
 class JX_PDF
 {
