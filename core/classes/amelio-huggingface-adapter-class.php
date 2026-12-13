@@ -19,6 +19,52 @@ class AmelioHuggingFaceAdapter implements AmelioProviderAdapter
         return 'huggingface';
     }
 
+    /**
+     * Generate a response using native OpenAI-compatible tool calling.
+     *
+     * @return array Normalized content and tool calls.
+     */
+    public function generateWithTools(array $request, array $tools): array
+    {
+        $messages = isset($request['messages']) ? $request['messages'] : [];
+        $raw = $this->client->sendChatWithTools(
+            $messages,
+            $tools,
+            isset($request['model']) ? $request['model'] : null
+        );
+        $decoded = json_decode($raw, true);
+
+        if (!is_array($decoded) || !isset($decoded['choices'][0]['message'])) {
+            throw new RuntimeException('Hugging Face returned an invalid tool-calling response.');
+        }
+
+        $message = $decoded['choices'][0]['message'];
+        $toolCalls = [];
+
+        foreach ((isset($message['tool_calls']) && is_array($message['tool_calls'])) ? $message['tool_calls'] : [] as $call) {
+            $function = isset($call['function']) && is_array($call['function']) ? $call['function'] : [];
+            $arguments = isset($function['arguments']) ? $function['arguments'] : [];
+
+            if (is_string($arguments)) {
+                $arguments = json_decode($arguments, true);
+            }
+
+            $toolCalls[] = [
+                'id' => isset($call['id']) ? (string) $call['id'] : '',
+                'name' => isset($function['name']) ? (string) $function['name'] : '',
+                'arguments' => is_array($arguments) ? $arguments : [],
+                'provider_data' => $call,
+            ];
+        }
+
+        return [
+            'content' => isset($message['content']) && is_string($message['content']) ? $message['content'] : '',
+            'tool_calls' => $toolCalls,
+            'provider_data' => $decoded,
+            'assistant_message' => $message,
+        ];
+    }
+
     public function generate(array $request): string
     {
         if (!isset($request['prompt']) || !is_string($request['prompt'])) {
