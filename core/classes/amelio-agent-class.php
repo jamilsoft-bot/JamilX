@@ -86,7 +86,7 @@ class AmelioAgent
         }
         $contents[] = ['role' => 'user', 'parts' => [['text' => $prompt]]];
 
-        for ($round = 0; $round < $maxRounds; $round++) {
+        for ($round = 0; $round <= $maxRounds; $round++) {
             $request = ['model' => $route['model']];
             if ($route['model_key'] !== null) {
                 $request['model_key'] = $route['model_key'];
@@ -104,6 +104,10 @@ class AmelioAgent
             if (!$calls) {
                 return isset($result['content']) && is_string($result['content'])
                     ? $result['content'] : '';
+            }
+
+            if ($round === $maxRounds) {
+                throw new RuntimeException('Amelio agent reached the maximum tool-calling rounds without a final response.');
             }
 
             if ($route['provider'] === 'gemini') {
@@ -162,7 +166,7 @@ class AmelioAgent
             }
         }
 
-        throw new RuntimeException('Amelio agent reached the maximum tool-calling rounds without a final response.');
+        throw new RuntimeException('Amelio agent could not complete the tool-calling cycle.');
     }
 
     protected function buildRequest($prompt, array $options)
