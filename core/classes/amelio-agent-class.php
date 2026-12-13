@@ -60,6 +60,8 @@ class AmelioAgent
             return $this->amelio->complete($this->buildRequest($prompt, $options));
         }
 
+        $prompt = $this->buildContextualPrompt($prompt, $options);
+
         $maxRounds = isset($options['max_tool_rounds']) ? (int) $options['max_tool_rounds'] : 5;
         if ($maxRounds < 1 || $maxRounds > 10) {
             throw new InvalidArgumentException('max_tool_rounds must be between 1 and 10.');
@@ -168,6 +170,50 @@ class AmelioAgent
         }
 
         throw new RuntimeException('Amelio agent could not complete the tool-calling cycle.');
+    }
+
+    /**
+     * Build isolated context for this run and append it to the user prompt.
+     *
+     * Context may be supplied directly or through per-run providers. Providers
+     * are passed by the calling App/module; no global provider registry is
+     * used, preventing accidental cross-request context leakage.
+     */
+    protected function buildContextualPrompt($prompt, array $options)
+    {
+        $contextData = isset($options['context']) ? $options['context'] : [];
+        if (!is_array($contextData)) {
+            throw new InvalidArgumentException('Agent context must be an array.');
+        }
+
+        $context = new AmelioContext($contextData);
+        $providers = isset($options['context_providers']) ? $options['context_providers'] : [];
+        if (!is_array($providers)) {
+            throw new InvalidArgumentException('context_providers must be an array.');
+        }
+
+        $providerInput = isset($options['context_provider_input'])
+            ? $options['context_provider_input'] : [];
+        if (!is_array($providerInput)) {
+            throw new InvalidArgumentException('context_provider_input must be an array.');
+        }
+
+        foreach ($providers as $provider) {
+            if (!($provider instanceof AmelioContextProvider)) {
+                throw new InvalidArgumentException('Every context provider must implement AmelioContextProvider.');
+            }
+
+            $provided = $provider->getContext($providerInput);
+            if (!is_array($provided)) {
+                throw new RuntimeException('Amelio context providers must return an array.');
+            }
+
+            // Caller-supplied context wins over provider data with the same key.
+            $context->merge($provided, false);
+        }
+
+        $section = $context->toPromptSection();
+        return $section === '' ? $prompt : $prompt . "\n\n" . $section;
     }
 
     protected function buildRequest($prompt, array $options)
