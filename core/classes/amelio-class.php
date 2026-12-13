@@ -214,6 +214,24 @@ class Amelio
             throw new InvalidArgumentException('Agent system_prompt must be a string.');
         }
 
+        if (isset($definition['tools'])) {
+            if (!is_array($definition['tools'])) {
+                throw new InvalidArgumentException('Agent tools must be an array of tool identifiers.');
+            }
+
+            $allowedTools = [];
+
+            foreach ($definition['tools'] as $toolName) {
+                if (!is_string($toolName) || trim($toolName) === '') {
+                    throw new InvalidArgumentException('Agent tool identifiers must be non-empty strings.');
+                }
+
+                $allowedTools[] = strtolower(trim($toolName));
+            }
+
+            $definition['tools'] = array_values(array_unique($allowedTools));
+        }
+
         $this->agents->register($key, $definition);
 
         return $this;
