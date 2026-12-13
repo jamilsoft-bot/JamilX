@@ -3,9 +3,8 @@
 /**
  * Amelio — JamilX AI Agent Framework.
  *
- * Providers are integrated through AmelioProviderAdapter. New providers can
- * implement that interface and register themselves without modifying the
- * existing provider clients or Amelio's core dispatch logic.
+ * Providers are integrated through AmelioProviderAdapter. Models are tracked
+ * separately by AmelioModelRegistry, allowing multiple models per provider.
  *
  * Keep this file in core/classes/ for JamilX's existing flat class loader.
  */
@@ -26,11 +25,19 @@ class Amelio
     protected $providers = [];
 
     /**
+     * Model registry.
+     *
+     * @var AmelioModelRegistry
+     */
+    protected $models;
+
+    /**
      * Register this instance and its built-in provider adapters.
      */
     public function __construct()
     {
         self::$instance = $this;
+        $this->models = new AmelioModelRegistry();
 
         $this->registerAdapter(new AmelioGeminiAdapter());
         $this->registerAdapter(new AmelioHuggingFaceAdapter());
@@ -62,9 +69,6 @@ class Amelio
 
     /**
      * Register a provider adapter.
-     *
-     * Custom providers can implement AmelioProviderAdapter and register an
-     * instance here. Registering an existing name replaces that adapter.
      *
      * @param AmelioProviderAdapter $adapter
      * @return Amelio
@@ -110,11 +114,54 @@ class Amelio
     }
 
     /**
-     * Dispatch a request through the explicitly selected provider.
+     * Access the model registry.
      *
-     * Request shape: ['prompt' => string, 'model' => string|null,
-     * 'system_prompt' => string|null]. The adapter returns the raw provider
-     * response; Amelio does not impose a response format at this stage.
+     * @return AmelioModelRegistry
+     */
+    public function models()
+    {
+        return $this->models;
+    }
+
+    /**
+     * Register a model against an existing provider.
+     *
+     * @param string $key Stable Amelio model key.
+     * @param string $provider Provider adapter name.
+     * @param string $modelId Provider-specific model identifier.
+     * @param array $metadata Optional model metadata.
+     * @return Amelio
+     */
+    public function registerModel($key, $provider, $modelId, array $metadata = [])
+    {
+        $provider = strtolower(trim($provider));
+        $this->provider($provider);
+
+        $this->models->register($key, $provider, $modelId, $metadata);
+
+        return $this;
+    }
+
+    /**
+     * Generate using a registered Amelio model key.
+     *
+     * The model registry resolves the provider and provider-specific model ID.
+     * The raw response contract remains unchanged.
+     *
+     * @param string $modelKey
+     * @param array $request
+     * @return string
+     */
+    public function generateWithModel($modelKey, array $request)
+    {
+        $model = $this->models->get($modelKey);
+        $request['model'] = $model['model_id'];
+
+        return $this->provider($model['provider'])->generate($request);
+    }
+
+    /**
+     * Dispatch using an explicitly selected provider.
      *
      * @param string $provider
      * @param array $request
