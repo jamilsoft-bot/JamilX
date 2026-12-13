@@ -41,6 +41,10 @@ class Amelio
 
         $this->registerAdapter(new AmelioGeminiAdapter());
         $this->registerAdapter(new AmelioHuggingFaceAdapter());
+
+        // Expose the models already configured as defaults by the legacy clients.
+        $this->registerModel('gemini.default', 'gemini', 'gemini-3-flash-preview');
+        $this->registerModel('huggingface.default', 'huggingface', 'deepseek-ai/DeepSeek-R1');
     }
 
     /**
