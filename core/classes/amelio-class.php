@@ -286,6 +286,52 @@ class Amelio
     }
 
     /**
+     * Execute an Amelio agent through JamilX's existing Task Engine.
+     *
+     * @param string $agentKey
+     * @param string $prompt
+     * @param array $options Agent run options.
+     * @param array $context Task Engine execution context.
+     * @return mixed
+     */
+    public function runTask($agentKey, $prompt, array $options = [], array $context = [])
+    {
+        if (!isset($GLOBALS['TASK_ENGINE']) || !($GLOBALS['TASK_ENGINE'] instanceof JX_TaskEngine)) {
+            throw new RuntimeException('JamilX Task Engine is not available.');
+        }
+
+        return $GLOBALS['TASK_ENGINE']->run(
+            'AmelioAgentTask',
+            [
+                'agent' => $agentKey,
+                'prompt' => $prompt,
+                'options' => $options,
+            ],
+            $context
+        );
+    }
+
+    /**
+     * Execute an Amelio agent task and return the Task Engine execution report.
+     */
+    public function runTaskWithReport($agentKey, $prompt, array $options = [], array $context = [])
+    {
+        if (!isset($GLOBALS['TASK_ENGINE']) || !($GLOBALS['TASK_ENGINE'] instanceof JX_TaskEngine)) {
+            throw new RuntimeException('JamilX Task Engine is not available.');
+        }
+
+        return $GLOBALS['TASK_ENGINE']->runWithReport(
+            'AmelioAgentTask',
+            [
+                'agent' => $agentKey,
+                'prompt' => $prompt,
+                'options' => $options,
+            ],
+            $context
+        );
+    }
+
+    /**
      * Access the tool registry.
      *
      * @return AmelioToolRegistry
