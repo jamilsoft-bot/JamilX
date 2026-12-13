@@ -40,6 +40,26 @@ class GeminiApi
         return $this->request($payload, $model ?? $this->model);
     }
 
+    /**
+     * Send a native Gemini function-calling request.
+     *
+     * @param array $contents Gemini conversation contents.
+     * @param array $tools Gemini tool declarations.
+     * @param string|null $model
+     * @return string Raw Gemini response JSON.
+     */
+    public function generateContentWithTools(array $contents, array $tools, ?string $model = null): string
+    {
+        $payload = [
+            'contents' => $contents,
+            'tools' => [
+                ['functionDeclarations' => $tools],
+            ],
+        ];
+
+        return $this->request($payload, $model ?? $this->model);
+    }
+
     private static function loadEnv(): array
     {
         if (!is_readable('.env')) {
