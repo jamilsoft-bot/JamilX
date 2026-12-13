@@ -1,10 +1,7 @@
 <?php
 
 /**
- * A configured Amelio agent.
- *
- * An agent is a reusable execution profile. It does not own a provider client,
- * conversation store, memory store, or tool runtime.
+ * A configured Amelio agent with bounded, model-driven tool execution.
  */
 class AmelioAgent
 {
@@ -19,53 +16,25 @@ class AmelioAgent
         $this->definition = $definition;
     }
 
-    /**
-     * Return the stable agent key.
-     *
-     * @return string
-     */
     public function getKey()
     {
         return $this->key;
     }
 
-    /**
-     * Return the agent's configured definition.
-     *
-     * @return array
-     */
     public function getDefinition()
     {
         return $this->definition;
     }
 
-
-    /**
-     * Return the tool identifiers explicitly enabled for this agent.
-     *
-     * @return array
-     */
     public function getTools()
     {
         return isset($this->definition['tools']) ? $this->definition['tools'] : [];
     }
 
-    /**
-     * Execute a tool explicitly enabled in this agent's definition.
-     *
-     * Agents have no tool access unless their definition contains a tools
-     * allowlist. This method does not provide automatic model tool-calling.
-     *
-     * @param string $name
-     * @param array $input
-     * @return mixed
-     */
     public function executeTool($name, array $input = [])
     {
         $name = strtolower(trim($name));
-        $allowed = array_map('strtolower', $this->getTools());
-
-        if (!in_array($name, $allowed, true)) {
+        if (!in_array($name, $this->getTools(), true)) {
             throw new InvalidArgumentException('Tool is not enabled for Amelio agent: ' . $name);
         }
 
@@ -73,14 +42,13 @@ class AmelioAgent
     }
 
     /**
-     * Execute this agent for one prompt.
-     *
-     * An optional system_prompt in $options overrides the configured
-     * instruction for this execution only.
+     * Run the agent. If tools are enabled and the selected adapter supports
+     * native function calling, Amelio executes model-requested tools and
+     * returns the final provider response. Tool calls are bounded per run.
      *
      * @param string $prompt
      * @param array $options
-     * @return string Raw provider response.
+     * @return string Raw provider response for ordinary runs; final text for tool runs.
      */
     public function run($prompt, array $options = [])
     {
@@ -88,30 +56,183 @@ class AmelioAgent
             throw new InvalidArgumentException('An Amelio agent requires a non-empty prompt.');
         }
 
-        $request = [
-            'prompt' => $prompt,
-        ];
+        if (!$this->getTools()) {
+            return $this->amelio->complete($this->buildRequest($prompt, $options));
+        }
 
-        if (isset($this->definition['model_key'])) {
-            $request['model_key'] = $this->definition['model_key'];
-        } else {
-            $request['provider'] = $this->definition['provider'];
+        $maxRounds = isset($options['max_tool_rounds']) ? (int) $options['max_tool_rounds'] : 5;
+        if ($maxRounds < 1 || $maxRounds > 10) {
+            throw new InvalidArgumentException('max_tool_rounds must be between 1 and 10.');
+        }
 
-            if (isset($this->definition['model'])) {
-                $request['model'] = $this->definition['model'];
+        $route = $this->getRoute();
+        $adapter = $this->amelio->provider($route['provider']);
+        if (!($adapter instanceof AmelioToolCallingProviderAdapter)) {
+            throw new RuntimeException('The selected Amelio provider does not support native tool calling.');
+        }
+
+        $toolDefinitions = $this->buildToolDefinitions();
+        $systemPrompt = $this->getSystemPrompt($options);
+        $messages = [];
+
+        if ($systemPrompt !== '') {
+            $messages[] = ['role' => 'system', 'content' => $systemPrompt];
+        }
+        $messages[] = ['role' => 'user', 'content' => $prompt];
+
+        $contents = [];
+        if ($systemPrompt !== '') {
+            $contents[] = ['role' => 'user', 'parts' => [['text' => $systemPrompt]]];
+        }
+        $contents[] = ['role' => 'user', 'parts' => [['text' => $prompt]]];
+
+        for ($round = 0; $round < $maxRounds; $round++) {
+            $request = ['model' => $route['model']];
+            if ($route['model_key'] !== null) {
+                $request['model_key'] = $route['model_key'];
+            }
+
+            if ($route['provider'] === 'gemini') {
+                $request['contents'] = $contents;
+            } else {
+                $request['messages'] = $messages;
+            }
+
+            $result = $adapter->generateWithTools($request, $toolDefinitions);
+            $calls = isset($result['tool_calls']) && is_array($result['tool_calls']) ? $result['tool_calls'] : [];
+
+            if (!$calls) {
+                return isset($result['content']) && is_string($result['content'])
+                    ? $result['content'] : '';
+            }
+
+            if ($route['provider'] === 'gemini') {
+                $parts = [];
+                if (isset($result['content']) && $result['content'] !== '') {
+                    $parts[] = ['text' => $result['content']];
+                }
+                foreach ($calls as $call) {
+                    if (isset($call['provider_data'])) {
+                        $parts[] = $call['provider_data'];
+                    }
+                }
+                $contents[] = ['role' => 'model', 'parts' => $parts];
+            } else {
+                $messages[] = isset($result['assistant_message'])
+                    ? $result['assistant_message']
+                    : ['role' => 'assistant', 'content' => $result['content']];
+            }
+
+            foreach ($calls as $call) {
+                $name = isset($call['name']) ? strtolower(trim($call['name'])) : '';
+                if ($name === '' || !in_array($name, $this->getTools(), true)) {
+                    throw new RuntimeException('Model requested a tool not enabled for this agent.');
+                }
+
+                $arguments = isset($call['arguments']) && is_array($call['arguments'])
+                    ? $call['arguments'] : [];
+
+                try {
+                    $toolResult = $this->executeTool($name, $arguments);
+                    $toolOutput = json_encode($toolResult, JSON_UNESCAPED_UNICODE);
+                    if ($toolOutput === false) {
+                        $toolOutput = json_encode(['error' => 'Tool result could not be encoded.']);
+                    }
+                } catch (Exception $exception) {
+                    $toolOutput = json_encode(['error' => $exception->getMessage()]);
+                }
+
+                if ($route['provider'] === 'gemini') {
+                    $contents[] = [
+                        'role' => 'user',
+                        'parts' => [[
+                            'functionResponse' => [
+                                'name' => $name,
+                                'response' => ['result' => json_decode($toolOutput, true)],
+                            ],
+                        ]],
+                    ];
+                } else {
+                    $messages[] = [
+                        'role' => 'tool',
+                        'tool_call_id' => isset($call['id']) ? $call['id'] : '',
+                        'content' => $toolOutput,
+                    ];
+                }
             }
         }
 
+        throw new RuntimeException('Amelio agent reached the maximum tool-calling rounds without a final response.');
+    }
+
+    protected function buildRequest($prompt, array $options)
+    {
+        $request = ['prompt' => $prompt];
+        $route = $this->getRoute();
+
+        if ($route['model_key'] !== null) {
+            $request['model_key'] = $route['model_key'];
+        } else {
+            $request['provider'] = $route['provider'];
+            if ($route['model'] !== null) {
+                $request['model'] = $route['model'];
+            }
+        }
+
+        $request['system_prompt'] = $this->getSystemPrompt($options);
+        return $request;
+    }
+
+    protected function getSystemPrompt(array $options)
+    {
         if (array_key_exists('system_prompt', $options)) {
             if (!is_string($options['system_prompt'])) {
                 throw new InvalidArgumentException('Agent system_prompt override must be a string.');
             }
-
-            $request['system_prompt'] = $options['system_prompt'];
-        } elseif (isset($this->definition['system_prompt'])) {
-            $request['system_prompt'] = $this->definition['system_prompt'];
+            return $options['system_prompt'];
         }
 
-        return $this->amelio->complete($request);
+        return isset($this->definition['system_prompt']) ? $this->definition['system_prompt'] : '';
+    }
+
+    protected function getRoute()
+    {
+        if (isset($this->definition['model_key'])) {
+            $model = $this->amelio->models()->get($this->definition['model_key']);
+            return [
+                'provider' => $model['provider'],
+                'model' => $model['model_id'],
+                'model_key' => $this->definition['model_key'],
+            ];
+        }
+
+        return [
+            'provider' => strtolower($this->definition['provider']),
+            'model' => isset($this->definition['model']) ? $this->definition['model'] : null,
+            'model_key' => null,
+        ];
+    }
+
+    protected function buildToolDefinitions()
+    {
+        $definitions = [];
+        foreach ($this->getTools() as $name) {
+            $tool = $this->amelio->tools()->get($name);
+            if (!($tool instanceof AmelioDescribedTool)) {
+                throw new RuntimeException('Model-driven tools must implement AmelioDescribedTool: ' . $name);
+            }
+
+            $schema = $tool->getInputSchema();
+            if (!is_array($schema)) {
+                throw new RuntimeException('Tool input schema must be an array: ' . $name);
+            }
+
+            $definitions[] = [
+                'name' => $name,
+                'description' => $tool->getDescription(),
+                'parameters' => $schema,
+            ];
+        }
+        return $definitions;
     }
 }
