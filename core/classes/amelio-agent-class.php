@@ -56,11 +56,11 @@ class AmelioAgent
             throw new InvalidArgumentException('An Amelio agent requires a non-empty prompt.');
         }
 
+        $prompt = $this->buildContextualPrompt($prompt, $options);
+
         if (!$this->getTools()) {
             return $this->amelio->complete($this->buildRequest($prompt, $options));
         }
-
-        $prompt = $this->buildContextualPrompt($prompt, $options);
 
         $maxRounds = isset($options['max_tool_rounds']) ? (int) $options['max_tool_rounds'] : 5;
         if ($maxRounds < 1 || $maxRounds > 10) {
