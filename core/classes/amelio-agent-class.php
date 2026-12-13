@@ -94,6 +94,7 @@ class AmelioAgent
 
             if ($route['provider'] === 'gemini') {
                 $request['contents'] = $contents;
+                $request['system_prompt'] = $systemPrompt;
             } else {
                 $request['messages'] = $messages;
             }
