@@ -59,6 +59,12 @@ class AmelioHuggingFaceAdapter implements AmelioToolCallingProviderAdapter
 
             if (is_string($arguments)) {
                 $arguments = json_decode($arguments, true);
+                if (!is_array($arguments)) {
+                    throw new RuntimeException('Hugging Face returned malformed JSON tool arguments.');
+                }
+            }
+            if (!is_array($arguments) || !isset($function['name']) || !isset($call['id'])) {
+                throw new RuntimeException('Hugging Face returned an incomplete tool call.');
             }
 
             $toolCalls[] = [
