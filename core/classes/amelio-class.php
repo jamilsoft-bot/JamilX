@@ -277,6 +277,15 @@ class Amelio
     }
 
     /**
+     * Replace the conversation backend without changing agent APIs.
+     */
+    public function setConversationStore(AmelioConversationStore $store)
+    {
+        $this->conversations->setStore($store);
+        return $this;
+    }
+
+    /**
      * Access the tool registry.
      *
      * @return AmelioToolRegistry
