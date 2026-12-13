@@ -39,6 +39,11 @@ foreach ($files as $file) {
     require_once $root . DIRECTORY_SEPARATOR . $file;
 }
 
+function JX_Amelio()
+{
+    return Amelio::instance();
+}
+
 function amelioAssert($condition, $message)
 {
     if (!$condition) {
