@@ -39,6 +39,13 @@ class Amelio
     protected $agents;
 
     /**
+     * Tool registry.
+     *
+     * @var AmelioToolRegistry
+     */
+    protected $tools;
+
+    /**
      * Register this instance and its built-in provider adapters.
      */
     public function __construct()
@@ -46,6 +53,7 @@ class Amelio
         self::$instance = $this;
         $this->models = new AmelioModelRegistry();
         $this->agents = new AmelioAgentRegistry();
+        $this->tools = new AmelioToolRegistry();
 
         $this->registerAdapter(new AmelioGeminiAdapter());
         $this->registerAdapter(new AmelioHuggingFaceAdapter());
@@ -223,6 +231,45 @@ class Amelio
     public function agent($key)
     {
         return new AmelioAgent($this, $key, $this->agents->get($key));
+    }
+
+
+    /**
+     * Access the tool registry.
+     *
+     * @return AmelioToolRegistry
+     */
+    public function tools()
+    {
+        return $this->tools;
+    }
+
+    /**
+     * Register a tool implementation.
+     *
+     * @param AmelioTool $tool
+     * @return Amelio
+     */
+    public function registerTool(AmelioTool $tool)
+    {
+        $this->tools->register($tool);
+
+        return $this;
+    }
+
+    /**
+     * Execute a registered tool by name.
+     *
+     * This is a direct framework operation. Agent-level execution applies
+     * the agent's own explicit tool allowlist before reaching this method.
+     *
+     * @param string $name
+     * @param array $input
+     * @return mixed
+     */
+    public function executeTool($name, array $input = [])
+    {
+        return $this->tools->execute($name, $input);
     }
 
     /**
