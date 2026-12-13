@@ -1,0 +1,38 @@
+name: Amelio regression checks
+
+on:
+  push:
+    branches:
+      - JX-with-Amelio
+  pull_request:
+    branches:
+      - JX-with-Amelio
+
+jobs:
+  amelio-smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['7.4', '8.4']
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: none
+
+      - name: Lint Amelio PHP files
+        run: |
+          find core/classes -maxdepth 1 -type f \( -name '*amelio*.php' -o -name 'a-amelio*.php' -o -name 'gemini-api-class.php' -o -name 'huggingface-api-class.php' -o -name 'task-engine-class.php' \) -print0 | xargs -0 -n1 php -l
+          php -l core/etc/vars.php
+          php -l core/functions/global.php
+          php -l tasks/AmelioAgentTask.php
+          php -l tests/amelio-smoke.php
+
+      - name: Run Amelio regression smoke tests
+        run: php tests/amelio-smoke.php
