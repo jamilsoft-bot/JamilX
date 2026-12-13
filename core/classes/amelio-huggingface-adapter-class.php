@@ -5,7 +5,7 @@
  *
  * Wraps the existing HugginfaceApi client without changing its public contract.
  */
-class AmelioHuggingFaceAdapter implements AmelioProviderAdapter
+class AmelioHuggingFaceAdapter implements AmelioToolCallingProviderAdapter
 {
     private $client;
 
@@ -27,9 +27,21 @@ class AmelioHuggingFaceAdapter implements AmelioProviderAdapter
     public function generateWithTools(array $request, array $tools): array
     {
         $messages = isset($request['messages']) ? $request['messages'] : [];
+        $openAiTools = [];
+        foreach ($tools as $tool) {
+            $openAiTools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => $tool['name'],
+                    'description' => $tool['description'],
+                    'parameters' => $tool['parameters'],
+                ],
+            ];
+        }
+
         $raw = $this->client->sendChatWithTools(
             $messages,
-            $tools,
+            $openAiTools,
             isset($request['model']) ? $request['model'] : null
         );
         $decoded = json_decode($raw, true);
