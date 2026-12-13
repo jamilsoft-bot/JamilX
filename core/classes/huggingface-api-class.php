@@ -50,6 +50,27 @@ class HugginfaceApi
         return $this->request($payload);
     }
 
+    /**
+     * Send a native OpenAI-compatible tool-calling request through HF Router.
+     *
+     * @param array $messages
+     * @param array $tools
+     * @param string|null $model
+     * @return string Raw chat-completions response JSON.
+     */
+    public function sendChatWithTools(array $messages, array $tools, ?string $model = null): string
+    {
+        $payload = [
+            'model' => $model ?? $this->model,
+            'messages' => $messages,
+            'tools' => $tools,
+            'tool_choice' => 'auto',
+            'stream' => false,
+        ];
+
+        return $this->request($payload);
+    }
+
     private static function loadEnv(): array
     {
         if (!is_readable('.env')) {
