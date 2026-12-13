@@ -32,12 +32,20 @@ class Amelio
     protected $models;
 
     /**
+     * Agent definition registry.
+     *
+     * @var AmelioAgentRegistry
+     */
+    protected $agents;
+
+    /**
      * Register this instance and its built-in provider adapters.
      */
     public function __construct()
     {
         self::$instance = $this;
         $this->models = new AmelioModelRegistry();
+        $this->agents = new AmelioAgentRegistry();
 
         $this->registerAdapter(new AmelioGeminiAdapter());
         $this->registerAdapter(new AmelioHuggingFaceAdapter());
@@ -144,6 +152,77 @@ class Amelio
         $this->models->register($key, $provider, $modelId, $metadata);
 
         return $this;
+    }
+
+
+    /**
+     * Access the agent definition registry.
+     *
+     * @return AmelioAgentRegistry
+     */
+    public function agents()
+    {
+        return $this->agents;
+    }
+
+    /**
+     * Register a reusable agent definition.
+     *
+     * Exactly one routing target is required: model_key or provider.
+     * Provider and model references are checked against current registries.
+     *
+     * @param string $key
+     * @param array $definition
+     * @return Amelio
+     */
+    public function registerAgent($key, array $definition)
+    {
+        $hasModelKey = isset($definition['model_key'])
+            && is_string($definition['model_key'])
+            && trim($definition['model_key']) !== '';
+        $hasProvider = isset($definition['provider'])
+            && is_string($definition['provider'])
+            && trim($definition['provider']) !== '';
+
+        if ($hasModelKey === $hasProvider) {
+            throw new InvalidArgumentException('An Amelio agent requires exactly one of model_key or provider.');
+        }
+
+        if ($hasModelKey) {
+            if (array_key_exists('model', $definition)) {
+                throw new InvalidArgumentException('An agent using model_key cannot also define model.');
+            }
+
+            $this->models->get(trim($definition['model_key']));
+        } else {
+            $this->provider(trim($definition['provider']));
+
+            if (isset($definition['model']) && (!is_string($definition['model']) || trim($definition['model']) === '')) {
+                throw new InvalidArgumentException('Agent model must be a non-empty string when supplied.');
+            }
+        }
+
+        if (isset($definition['system_prompt']) && !is_string($definition['system_prompt'])) {
+            throw new InvalidArgumentException('Agent system_prompt must be a string.');
+        }
+
+        $this->agents->register($key, $definition);
+
+        return $this;
+    }
+
+    /**
+     * Retrieve a configured agent instance.
+     *
+     * Agent instances are lightweight execution objects; definitions remain
+     * stored in the shared registry.
+     *
+     * @param string $key
+     * @return AmelioAgent
+     */
+    public function agent($key)
+    {
+        return new AmelioAgent($this, $key, $this->agents->get($key));
     }
 
     /**
