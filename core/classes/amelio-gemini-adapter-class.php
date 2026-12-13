@@ -31,7 +31,8 @@ class AmelioGeminiAdapter implements AmelioToolCallingProviderAdapter
         $raw = $this->client->generateContentWithTools(
             $contents,
             $tools,
-            isset($request['model']) ? $request['model'] : null
+            isset($request['model']) ? $request['model'] : null,
+            isset($request['system_prompt']) ? $request['system_prompt'] : null
         );
         $decoded = json_decode($raw, true);
 
