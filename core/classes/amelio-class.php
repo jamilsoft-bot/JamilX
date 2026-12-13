@@ -45,15 +45,21 @@ class Amelio
      */
     protected $tools;
 
+    /** @var AmelioConversationManager */
+    protected $conversations;
+
     /**
      * Register this instance and its built-in provider adapters.
      */
-    public function __construct()
+    public function __construct(AmelioConversationStore $conversationStore = null)
     {
         self::$instance = $this;
         $this->models = new AmelioModelRegistry();
         $this->agents = new AmelioAgentRegistry();
         $this->tools = new AmelioToolRegistry();
+        $this->conversations = new AmelioConversationManager(
+            $conversationStore === null ? new AmelioFileConversationStore() : $conversationStore
+        );
 
         $this->registerAdapter(new AmelioGeminiAdapter());
         $this->registerAdapter(new AmelioHuggingFaceAdapter());
@@ -251,6 +257,24 @@ class Amelio
         return new AmelioAgent($this, $key, $this->agents->get($key));
     }
 
+
+    /**
+     * Access persistent conversation management.
+     *
+     * @return AmelioConversationManager
+     */
+    public function conversations()
+    {
+        return $this->conversations;
+    }
+
+    /**
+     * Create a conversation owned by an authenticated App/module user.
+     */
+    public function createConversation($ownerId, array $metadata = [])
+    {
+        return $this->conversations->create($ownerId, $metadata);
+    }
 
     /**
      * Access the tool registry.
