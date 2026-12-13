@@ -332,6 +332,50 @@ class Amelio
     }
 
     /**
+     * Execute an agent turn in an existing conversation through Task Engine.
+     */
+    public function runConversationTask($agentKey, $conversationId, $ownerId, $message, array $options = [], array $context = [])
+    {
+        if (!isset($GLOBALS['TASK_ENGINE']) || !($GLOBALS['TASK_ENGINE'] instanceof JX_TaskEngine)) {
+            throw new RuntimeException('JamilX Task Engine is not available.');
+        }
+
+        return $GLOBALS['TASK_ENGINE']->run(
+            'AmelioAgentTask',
+            [
+                'agent' => $agentKey,
+                'prompt' => $message,
+                'conversation_id' => $conversationId,
+                'owner_id' => $ownerId,
+                'options' => $options,
+            ],
+            $context
+        );
+    }
+
+    /**
+     * Execute a conversation turn and return its Task Engine execution report.
+     */
+    public function runConversationTaskWithReport($agentKey, $conversationId, $ownerId, $message, array $options = [], array $context = [])
+    {
+        if (!isset($GLOBALS['TASK_ENGINE']) || !($GLOBALS['TASK_ENGINE'] instanceof JX_TaskEngine)) {
+            throw new RuntimeException('JamilX Task Engine is not available.');
+        }
+
+        return $GLOBALS['TASK_ENGINE']->runWithReport(
+            'AmelioAgentTask',
+            [
+                'agent' => $agentKey,
+                'prompt' => $message,
+                'conversation_id' => $conversationId,
+                'owner_id' => $ownerId,
+                'options' => $options,
+            ],
+            $context
+        );
+    }
+
+    /**
      * Access the tool registry.
      *
      * @return AmelioToolRegistry
