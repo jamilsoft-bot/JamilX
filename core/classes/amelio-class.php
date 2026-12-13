@@ -165,6 +165,65 @@ class Amelio
     }
 
     /**
+     * Run a provider-independent text generation operation.
+     *
+     * Supply exactly one routing option:
+     * - model_key: a registered Amelio model key; or
+     * - provider: an explicitly registered provider name, with optional
+     *   provider-specific model identifier in model.
+     *
+     * The operation validates the common request shape and preserves the
+     * provider's raw response. It does not choose a default provider, perform
+     * fallback, normalize responses, or persist conversation state.
+     *
+     * @param array $request
+     * @return string
+     */
+    public function complete(array $request)
+    {
+        if (!isset($request['prompt']) || !is_string($request['prompt']) || trim($request['prompt']) === '') {
+            throw new InvalidArgumentException('Amelio completion requires a non-empty string prompt.');
+        }
+
+        if (isset($request['system_prompt']) && !is_string($request['system_prompt'])) {
+            throw new InvalidArgumentException('Amelio system_prompt must be a string.');
+        }
+
+        $hasModelKey = isset($request['model_key']) && is_string($request['model_key']) && trim($request['model_key']) !== '';
+        $hasProvider = isset($request['provider']) && is_string($request['provider']) && trim($request['provider']) !== '';
+
+        if ($hasModelKey === $hasProvider) {
+            throw new InvalidArgumentException('Amelio completion requires exactly one of model_key or provider.');
+        }
+
+        $providerRequest = [
+            'prompt' => $request['prompt'],
+        ];
+
+        if (array_key_exists('system_prompt', $request)) {
+            $providerRequest['system_prompt'] = $request['system_prompt'];
+        }
+
+        if ($hasModelKey) {
+            if (array_key_exists('model', $request)) {
+                throw new InvalidArgumentException('Do not provide model when using model_key; the model registry resolves it.');
+            }
+
+            return $this->generateWithModel(trim($request['model_key']), $providerRequest);
+        }
+
+        if (isset($request['model'])) {
+            if (!is_string($request['model']) || trim($request['model']) === '') {
+                throw new InvalidArgumentException('Amelio model must be a non-empty string when supplied.');
+            }
+
+            $providerRequest['model'] = $request['model'];
+        }
+
+        return $this->generate(trim($request['provider']), $providerRequest);
+    }
+
+    /**
      * Dispatch using an explicitly selected provider.
      *
      * @param string $provider
