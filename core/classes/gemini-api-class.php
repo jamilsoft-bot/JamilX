@@ -48,7 +48,7 @@ class GeminiApi
      * @param string|null $model
      * @return string Raw Gemini response JSON.
      */
-    public function generateContentWithTools(array $contents, array $tools, ?string $model = null): string
+    public function generateContentWithTools(array $contents, array $tools, ?string $model = null, ?string $systemPrompt = null): string
     {
         $payload = [
             'contents' => $contents,
@@ -56,6 +56,12 @@ class GeminiApi
                 ['functionDeclarations' => $tools],
             ],
         ];
+
+        if ($systemPrompt !== null && $systemPrompt !== '') {
+            $payload['systemInstruction'] = [
+                'parts' => [['text' => $systemPrompt]],
+            ];
+        }
 
         return $this->request($payload, $model ?? $this->model);
     }
