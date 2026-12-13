@@ -223,7 +223,8 @@ class AmelioAgent
             . "<conversation_history>\n" . $historyJson
             . "\n</conversation_history>\n\nRespond to the latest user message.";
 
-        $response = $this->run($conversationPrompt, $options);
+        $rawResponse = $this->run($conversationPrompt, $options);
+        $response = $this->extractConversationText($rawResponse);
         $conversation = $manager->appendMessage(
             $conversationId,
             $ownerId,
@@ -234,6 +235,7 @@ class AmelioAgent
         return [
             'conversation' => $conversation,
             'response' => $response,
+            'raw_response' => $rawResponse,
         ];
     }
 
@@ -254,6 +256,63 @@ class AmelioAgent
         $result['conversation_id'] = $conversation['id'];
 
         return $result;
+    }
+
+    /**
+     * Extract readable assistant text while retaining the provider's raw
+     * response contract for callers that need the original payload.
+     */
+    protected function extractConversationText($response)
+    {
+        if (!is_string($response)) {
+            return '';
+        }
+
+        $decoded = json_decode($response, true);
+        if (!is_array($decoded)) {
+            return $response;
+        }
+
+        if (isset($decoded['candidates'][0]['content']['parts']) &&
+            is_array($decoded['candidates'][0]['content']['parts'])) {
+            $text = '';
+            foreach ($decoded['candidates'][0]['content']['parts'] as $part) {
+                if (isset($part['text']) && is_string($part['text'])) {
+                    $text .= $part['text'];
+                }
+            }
+            if ($text !== '') {
+                return $text;
+            }
+        }
+
+        if (isset($decoded['choices'][0]['message']['content'])) {
+            $content = $decoded['choices'][0]['message']['content'];
+            if (is_string($content)) {
+                return $content;
+            }
+            if (is_array($content)) {
+                $text = '';
+                foreach ($content as $part) {
+                    if (isset($part['text']) && is_string($part['text'])) {
+                        $text .= $part['text'];
+                    }
+                }
+                if ($text !== '') {
+                    return $text;
+                }
+            }
+        }
+
+        if (isset($decoded['generated_text']) && is_string($decoded['generated_text'])) {
+            return $decoded['generated_text'];
+        }
+
+        if (isset($decoded['text']) && is_string($decoded['text'])) {
+            return $decoded['text'];
+        }
+
+        return $response;
     }
 
     /**
