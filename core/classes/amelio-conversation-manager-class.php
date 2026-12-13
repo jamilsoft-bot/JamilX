@@ -15,6 +15,12 @@ class AmelioConversationManager
         $this->store = $store;
     }
 
+    public function setStore(AmelioConversationStore $store)
+    {
+        $this->store = $store;
+        return $this;
+    }
+
     public function create($ownerId, array $metadata = [])
     {
         $ownerId = $this->validateOwner($ownerId);
