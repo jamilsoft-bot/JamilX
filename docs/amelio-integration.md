@@ -191,3 +191,23 @@ a durable, private directory or database-backed implementation for production.
 - New core classes remain in the existing flat `core/classes/` loader.
 - New task implementation remains under `tasks/`, where the Task Engine
   discovers task classes.
+
+## Regression checks
+
+A standalone smoke-test script is included:
+
+```bash
+php tests/amelio-smoke.php
+```
+
+It uses mock provider and tool implementations, so it does not require API
+keys, network access, or paid model calls. It checks framework initialization,
+model and agent registration, provider dispatch, conversation ownership and
+persistence, allowlisted tool execution, and the Task Engine bridge.
+
+The GitHub Actions workflow at
+`.github/workflows/amelio-regression.yml` runs PHP syntax checks and the smoke
+tests on PHP 7.4 and PHP 8.4 for pushes and pull requests targeting
+`JX-with-Amelio`. A green workflow run is required before treating these checks
+as verified. These tests do not replace a full JamilX application runtime or
+provider integration test.
