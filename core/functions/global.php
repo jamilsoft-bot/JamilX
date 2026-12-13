@@ -27,3 +27,24 @@ function JX_Amelio()
 {
     return Amelio::instance();
 }
+
+/**
+ * Retrieve a configured Amelio agent from the shared framework.
+ *
+ * @param string $key
+ * @return AmelioAgent
+ */
+function JX_AmelioAgent($key)
+{
+    return JX_Amelio()->agent($key);
+}
+
+/**
+ * Retrieve the shared Amelio conversation manager.
+ *
+ * @return AmelioConversationManager
+ */
+function JX_AmelioConversations()
+{
+    return JX_Amelio()->conversations();
+}
