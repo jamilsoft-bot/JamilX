@@ -14,3 +14,16 @@ function RemoveArray($needle,&$array = []){
     unset($array[array_search($needle,$array)]) ;
     
     }
+
+/**
+ * Get the shared Amelio AI framework instance.
+ *
+ * Available to JamilX functions, services, actions, prototypes, containers
+ * and Apps after framework initialization.
+ *
+ * @return Amelio
+ */
+function JX_Amelio()
+{
+    return Amelio::instance();
+}
