@@ -5,7 +5,7 @@
  *
  * Wraps the existing GeminiApi client without changing its public contract.
  */
-class AmelioGeminiAdapter implements AmelioProviderAdapter
+class AmelioGeminiAdapter implements AmelioToolCallingProviderAdapter
 {
     private $client;
 
@@ -27,6 +27,7 @@ class AmelioGeminiAdapter implements AmelioProviderAdapter
     public function generateWithTools(array $request, array $tools): array
     {
         $contents = isset($request['contents']) ? $request['contents'] : [];
+        $tools = array_map([$this, 'normalizeGeminiSchema'], $tools);
         $raw = $this->client->generateContentWithTools(
             $contents,
             $tools,
@@ -64,6 +65,41 @@ class AmelioGeminiAdapter implements AmelioProviderAdapter
             'tool_calls' => $toolCalls,
             'provider_data' => $decoded,
         ];
+    }
+
+    private function normalizeGeminiSchema(array $tool): array
+    {
+        if (isset($tool['parameters']) && is_array($tool['parameters'])) {
+            $tool['parameters'] = $this->normalizeSchemaNode($tool['parameters']);
+        }
+        return $tool;
+    }
+
+    private function normalizeSchemaNode(array $node): array
+    {
+        if (isset($node['type']) && is_string($node['type'])) {
+            $node['type'] = strtoupper($node['type']);
+        }
+        foreach ($node as $key => $value) {
+            if (is_array($value)) {
+                $node[$key] = $this->normalizeSchemaValue($value);
+            }
+        }
+        return $node;
+    }
+
+    private function normalizeSchemaValue(array $value): array
+    {
+        $isList = array_keys($value) === range(0, count($value) - 1);
+        if ($isList) {
+            foreach ($value as $index => $item) {
+                if (is_array($item)) {
+                    $value[$index] = $this->normalizeSchemaNode($item);
+                }
+            }
+            return $value;
+        }
+        return $this->normalizeSchemaNode($value);
     }
 
     public function generate(array $request): string
