@@ -39,6 +39,39 @@ class AmelioAgent
         return $this->definition;
     }
 
+
+    /**
+     * Return the tool identifiers explicitly enabled for this agent.
+     *
+     * @return array
+     */
+    public function getTools()
+    {
+        return isset($this->definition['tools']) ? $this->definition['tools'] : [];
+    }
+
+    /**
+     * Execute a tool explicitly enabled in this agent's definition.
+     *
+     * Agents have no tool access unless their definition contains a tools
+     * allowlist. This method does not provide automatic model tool-calling.
+     *
+     * @param string $name
+     * @param array $input
+     * @return mixed
+     */
+    public function executeTool($name, array $input = [])
+    {
+        $name = strtolower(trim($name));
+        $allowed = array_map('strtolower', $this->getTools());
+
+        if (!in_array($name, $allowed, true)) {
+            throw new InvalidArgumentException('Tool is not enabled for Amelio agent: ' . $name);
+        }
+
+        return $this->amelio->executeTool($name, $input);
+    }
+
     /**
      * Execute this agent for one prompt.
      *
