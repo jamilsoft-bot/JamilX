@@ -21,10 +21,20 @@ class JX_GoogleDriveConfig
             'platform_folder' => 'GOOGLE_DRIVE_PLATFORM_FOLDER'
         );
 
+        $envFile = dirname(JX_GOOGLE_DRIVE_PATH, 2) . DIRECTORY_SEPARATOR . '.env';
+        $fileValues = is_file($envFile) ? parse_ini_file($envFile, false, INI_SCANNER_RAW) : array();
+        if (!is_array($fileValues)) {
+            $fileValues = array();
+        }
+
         $values = array();
         foreach ($keys as $name => $environmentKey) {
             $value = getenv($environmentKey);
-            if ($value !== false && $value !== '') {
+            if ($value === false || $value === '') {
+                $value = isset($fileValues[$environmentKey]) ? $fileValues[$environmentKey] : null;
+            }
+
+            if ($value !== null && $value !== '') {
                 $values[$name] = $name === 'enabled'
                     ? filter_var($value, FILTER_VALIDATE_BOOLEAN)
                     : $value;
