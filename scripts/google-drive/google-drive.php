@@ -1,9 +1,7 @@
 <?php
 /**
  * JamilX Google Drive sub-framework entry point.
- *
- * Loaded automatically by the root bootstrap script extension loader.
- * No network requests, OAuth redirects, or database access occur here.
+ * Loading this file does not initiate authentication, network requests, or DB access.
  */
 
 if (!defined('JX_GOOGLE_DRIVE_PATH')) {
@@ -12,6 +10,11 @@ if (!defined('JX_GOOGLE_DRIVE_PATH')) {
 
 require_once JX_GOOGLE_DRIVE_PATH . '/src/JX_GoogleDriveException.php';
 require_once JX_GOOGLE_DRIVE_PATH . '/src/JX_GoogleDriveConfig.php';
+require_once JX_GOOGLE_DRIVE_PATH . '/src/JX_GoogleDriveCrypto.php';
+require_once JX_GOOGLE_DRIVE_PATH . '/src/JX_GoogleDriveHttpClient.php';
+require_once JX_GOOGLE_DRIVE_PATH . '/src/JX_GoogleDriveTokenRepository.php';
+require_once JX_GOOGLE_DRIVE_PATH . '/src/JX_GoogleDriveOAuth.php';
+require_once JX_GOOGLE_DRIVE_PATH . '/src/JX_GoogleDriveServiceAccount.php';
 require_once JX_GOOGLE_DRIVE_PATH . '/src/providers/JX_GoogleDriveProvider.php';
 require_once JX_GOOGLE_DRIVE_PATH . '/src/providers/JX_UserDrive.php';
 require_once JX_GOOGLE_DRIVE_PATH . '/src/providers/JX_PlatformDrive.php';
