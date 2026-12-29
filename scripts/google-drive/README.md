@@ -76,12 +76,17 @@ $download = $platformDrive->downloadFile($file['id'], '/private/downloads/databa
 $platformDrive->updateFile($file['id'], array('name' => 'backup-latest.sql'));
 $platformDrive->updateFile($file['id'], array('trashed' => true));
 
+// Move into another folder, or copy the file:
+$platformDrive->moveFile($file['id'], $anotherFolderId);
+$copy = $platformDrive->copyFile($file['id'], 'backup-copy.sql', $anotherFolderId);
+
 // Permanently delete (irreversible):
 $platformDrive->deleteFile($file['id']);
 ```
 
 Available methods: `listFiles`, `getFile`, `createFolder`, `uploadFile`,
-`downloadFile`, `updateFile`, and `deleteFile`. List results expose
+`downloadFile`, `updateFile`, `moveFile`, `copyFile`, and `deleteFile`.
+Downloads refuse to overwrite an existing local destination. List results expose
 Google's `nextPageToken`; pass it as `pageToken` to retrieve the next page.
 Downloads write directly to a caller-selected local path. The destination
 directory must already exist and be writable. Uploads currently use multipart
