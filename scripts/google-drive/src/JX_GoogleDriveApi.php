@@ -71,24 +71,36 @@ class JX_GoogleDriveApi
             $this->assertId($parentId);
             $metadata['parents'] = array((string) $parentId);
         }
-        if (!function_exists('curl_init') || !class_exists('CURLFile')) {
-            throw new JX_GoogleDriveException('PHP cURL with CURLFile support is required for uploads.', 'curl_unavailable');
+        if (!function_exists('curl_init')) {
+            throw new JX_GoogleDriveException('The PHP cURL extension is required for uploads.', 'curl_unavailable');
         }
 
+        // Drive's multipart upload endpoint expects multipart/related, not form-data.
+        // This non-resumable implementation buffers the file; use it for ordinary-sized files.
+        $fileBytes = file_get_contents($localPath);
+        if ($fileBytes === false) {
+            throw new InvalidArgumentException('Unable to read the upload source file.');
+        }
+        $boundary = 'jx_drive_' . bin2hex(random_bytes(12));
+        $body = '--' . $boundary . "\\r\\n"
+            . "Content-Type: application/json; charset=UTF-8\\r\\n\\r\\n"
+            . json_encode($metadata) . "\\r\\n"
+            . '--' . $boundary . "\\r\\n"
+            . 'Content-Type: ' . (string) $mimeType . "\\r\\n\\r\\n"
+            . $fileBytes . "\\r\\n"
+            . '--' . $boundary . "--\\r\\n";
+
         $curl = curl_init('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size,parents,webViewLink');
-        $file = new CURLFile($localPath, (string) $mimeType, $name);
         curl_setopt_array($curl, array(
             CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => array(
-                'metadata' => json_encode($metadata),
-                'file' => $file
-            ),
+            CURLOPT_POSTFIELDS => $body,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => 15,
             CURLOPT_TIMEOUT => 300,
             CURLOPT_HTTPHEADER => array(
                 'Authorization: Bearer ' . $this->accessToken,
-                'Accept: application/json'
+                'Accept: application/json',
+                'Content-Type: multipart/related; boundary=' . $boundary
             ),
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2
@@ -104,7 +116,6 @@ class JX_GoogleDriveApi
         if ($status < 200 || $status >= 300 || !is_array($decoded)) {
             throw new JX_GoogleDriveException($this->errorMessage($decoded, $status), 'google_api_request_rejected');
         }
-        return $decoded;
     }
 
     public function downloadFile($fileId, $destinationPath)
@@ -114,7 +125,7 @@ class JX_GoogleDriveApi
         if (!is_dir($directory) || !is_writable($directory)) {
             throw new InvalidArgumentException('The download destination directory must exist and be writable.');
         }
-        $handle = fopen($destinationPath, 'wb');
+        if (!function_exists('curl_init')) {\n            throw new JX_GoogleDriveException('The PHP cURL extension is required.', 'curl_unavailable');\n        }\n        $handle = fopen($destinationPath, 'wb');
         if ($handle === false) {
             throw new InvalidArgumentException('Unable to open the download destination.');
         }
