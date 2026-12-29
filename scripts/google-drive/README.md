@@ -88,8 +88,9 @@ Available methods: `listFiles`, `getFile`, `createFolder`, `uploadFile`,
 `downloadFile`, `updateFile`, `moveFile`, `copyFile`, and `deleteFile`.
 Downloads refuse to overwrite an existing local destination. List results expose
 Google's `nextPageToken`; pass it as `pageToken` to retrieve the next page.
-Downloads write directly to a caller-selected local path. The destination
-directory must already exist and be writable. Uploads currently use multipart
+Downloads write directly to a caller-selected local path and refuse to
+overwrite an existing destination. The destination directory must already
+exist and be writable. Uploads currently use multipart
 upload and are intended for ordinary files; resumable uploads are a later phase.
 
 Google Drive API query strings are passed through as the `q` option. Escape
