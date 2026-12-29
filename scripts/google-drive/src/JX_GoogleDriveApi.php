@@ -237,7 +237,7 @@ class JX_GoogleDriveApi
             'PATCH',
             'https://www.googleapis.com/drive/v3/files/' . rawurlencode($fileId),
             $query,
-            array()
+            new stdClass()
         );
     }
 
