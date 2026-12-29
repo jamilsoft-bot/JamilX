@@ -43,6 +43,38 @@ Do not accept a user ID from an untrusted request parameter. Derive it from
 the host application's authenticated session. The OAuth callback must remain
 on the same authenticated session that initiated the flow.
 
+## JamilX framework integration
+
+The script bootstrap exposes one request-wide manager as
+`$JamilXGoogleDrive`. Services, Actions, Prototypes and installed Apps can
+use this shared entry point without adding another bootstrap include.
+
+The integration is disabled by default. Set `GOOGLE_DRIVE_ENABLED=true`
+before any authentication or API operation; disabled calls fail closed.
+
+```php
+// In a signed-in Service, Action, Prototype or App:
+global $JamilXGoogleDrive;
+
+// Uses $_SESSION['uid'] and the framework's $JX_db MySQLi connection.
+// It never accepts a user ID from a URL or form field.
+$userDrive = $JamilXGoogleDrive->userDriveApiForCurrentUser();
+
+// Platform Drive is a separate service-account identity:
+$platformDrive = $JamilXGoogleDrive->platformDriveApi();
+```
+
+For OAuth initiation/callback and disconnect handlers, use
+`userOAuthForCurrentUser()` to obtain the OAuth manager and
+`currentUserId()` for the authenticated session identity. The route must
+still enforce login, CSRF protection on initiation, and same-session callback
+validation. The manager does not create public routes or bypass app
+authorization.
+
+Use `userDriveApi($mysqli, $userId)` only in controlled internal code where
+both values have already been resolved from trusted application context.
+Prefer `userDriveApiForCurrentUser()` for ordinary request handling.
+
 ## Phase 3 file and folder operations
 
 The API client is bound to one provider access token. Use the appropriate
