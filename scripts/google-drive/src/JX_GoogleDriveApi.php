@@ -56,11 +56,11 @@ class JX_GoogleDriveApi
             $this->assertId($parentId);
         }
 
-        $escapedName = str_replace(array('\\\\', "'"), array('\\\\\\\\', "\\\\'"), $name);
+        $escapedName = str_replace(array("\\", "'"), array("\\\\", "\\'"), $name);
         $query = "name = '" . $escapedName . "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
         $query .= $parentId === null || $parentId === ''
             ? " and 'root' in parents"
-            : " and '" . str_replace("'", "\\\\'", (string) $parentId) . "' in parents";
+            : " and '" . str_replace("'", "\\'", (string) $parentId) . "' in parents";
 
         $result = $this->listFiles(array(
             'q' => $query,
@@ -78,13 +78,12 @@ class JX_GoogleDriveApi
     /**
      * Ensure a sequence of nested folders and return the final folder metadata.
      */
-    public function ensureFolderPath(array $segments)
+    public function ensureFolderPath(array $segments, $parentId = null)
     {
         if (!$segments) {
             throw new InvalidArgumentException('At least one folder path segment is required.');
         }
 
-        $parentId = null;
         $folder = null;
         foreach ($segments as $segment) {
             $folder = $this->ensureFolder($segment, $parentId);
