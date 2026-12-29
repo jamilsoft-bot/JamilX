@@ -18,6 +18,11 @@ class JX_GoogleDriveTokenRepository
             throw new InvalidArgumentException('A valid user ID and access token are required.');
         }
 
+        $previous = $this->getUserToken($userId);
+        if (empty($token['refresh_token']) && is_array($previous) && !empty($previous['refresh_token'])) {
+            $token['refresh_token'] = $previous['refresh_token'];
+        }
+
         $payload = array(
             'access_token' => $token['access_token'],
             'refresh_token' => isset($token['refresh_token']) ? $token['refresh_token'] : null,
@@ -27,6 +32,7 @@ class JX_GoogleDriveTokenRepository
         );
         $encrypted = $this->crypto->encrypt(json_encode($payload));
         $ownerType = 'user';
+        $ownerId = (string) $userId;
 
         $sql = "INSERT INTO google_drive_connections
                 (owner_type, owner_id, google_email, credentials_encrypted, connected_at, updated_at)
@@ -38,7 +44,7 @@ class JX_GoogleDriveTokenRepository
         if (!$stmt) {
             throw new JX_GoogleDriveException('Unable to prepare token storage.', 'token_storage_failed');
         }
-        $stmt->bind_param('siss', $ownerType, $userId, $email, $encrypted);
+        $stmt->bind_param('ssss', $ownerType, $ownerId, $email, $encrypted);
         $ok = $stmt->execute();
         $stmt->close();
 
@@ -52,14 +58,14 @@ class JX_GoogleDriveTokenRepository
     public function getUserToken($userId)
     {
         $ownerType = 'user';
-        $ownerId = (int) $userId;
+        $ownerId = (string) ((int) $userId);
         $stmt = $this->db->prepare(
             "SELECT credentials_encrypted FROM google_drive_connections WHERE owner_type = ? AND owner_id = ? LIMIT 1"
         );
         if (!$stmt) {
             throw new JX_GoogleDriveException('Unable to prepare token lookup.', 'token_lookup_failed');
         }
-        $stmt->bind_param('si', $ownerType, $ownerId);
+        $stmt->bind_param('ss', $ownerType, $ownerId);
         $stmt->execute();
         $stmt->bind_result($encrypted);
         $found = $stmt->fetch();
@@ -76,14 +82,14 @@ class JX_GoogleDriveTokenRepository
     public function disconnectUser($userId)
     {
         $ownerType = 'user';
-        $ownerId = (int) $userId;
+        $ownerId = (string) ((int) $userId);
         $stmt = $this->db->prepare(
             "DELETE FROM google_drive_connections WHERE owner_type = ? AND owner_id = ?"
         );
         if (!$stmt) {
             throw new JX_GoogleDriveException('Unable to prepare connection removal.', 'token_delete_failed');
         }
-        $stmt->bind_param('si', $ownerType, $ownerId);
+        $stmt->bind_param('ss', $ownerType, $ownerId);
         $ok = $stmt->execute();
         $stmt->close();
 
