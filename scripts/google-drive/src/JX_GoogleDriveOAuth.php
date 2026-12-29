@@ -91,7 +91,6 @@ class JX_GoogleDriveOAuth
             $token['access_token']
         );
         $email = isset($identity['email']) ? (string) $identity['email'] : null;
-
         $this->tokens->saveUserToken($userId, $token, $email);
 
         return array(
@@ -101,17 +100,51 @@ class JX_GoogleDriveOAuth
         );
     }
 
+    public function getAccessToken($userId)
+    {
+        $this->assertEnabled();
+        $token = $this->tokens->getUserToken($userId);
+        if (!is_array($token)) {
+            throw new JX_GoogleDriveException('This user has not connected Google Drive.', 'user_drive_not_connected');
+        }
+
+        if (!empty($token['access_token']) && !empty($token['expires_at']) && $token['expires_at'] > time() + 60) {
+            return $token['access_token'];
+        }
+
+        if (empty($token['refresh_token'])) {
+            throw new JX_GoogleDriveException('The Google Drive connection has expired. Reconnect the account.', 'oauth_refresh_token_missing');
+        }
+
+        $this->config->assertUserOAuthConfigured();
+        $refreshed = $this->http->postForm('https://oauth2.googleapis.com/token', array(
+            'client_id' => $this->config->get('client_id'),
+            'client_secret' => $this->config->get('client_secret'),
+            'refresh_token' => $token['refresh_token'],
+            'grant_type' => 'refresh_token'
+        ));
+
+        if (empty($refreshed['access_token'])) {
+            throw new JX_GoogleDriveException('Google did not refresh the access token.', 'oauth_refresh_failed');
+        }
+
+        $refreshed['refresh_token'] = $token['refresh_token'];
+        $this->tokens->saveUserToken($userId, $refreshed);
+        return $refreshed['access_token'];
+    }
+
     public function disconnect($userId)
     {
         $this->assertEnabled();
         $token = $this->tokens->getUserToken($userId);
-        if (is_array($token) && !empty($token['refresh_token'])) {
-            try {
-                $this->http->postForm('https://oauth2.googleapis.com/revoke', array(
-                    'token' => $token['refresh_token']
-                ));
-            } catch (Exception $ignored) {
-                // Local disconnection must still remove the stored credentials.
+        if (is_array($token)) {
+            $revoke = !empty($token['refresh_token']) ? $token['refresh_token'] : $token['access_token'];
+            if (!empty($revoke)) {
+                try {
+                    $this->http->postForm('https://oauth2.googleapis.com/revoke', array('token' => $revoke));
+                } catch (Exception $ignored) {
+                    // Local disconnection must still remove the stored credentials.
+                }
             }
         }
 
