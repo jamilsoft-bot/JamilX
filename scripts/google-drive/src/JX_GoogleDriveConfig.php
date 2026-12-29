@@ -18,6 +18,7 @@ class JX_GoogleDriveConfig
             'client_secret' => 'GOOGLE_DRIVE_CLIENT_SECRET',
             'redirect_uri' => 'GOOGLE_DRIVE_REDIRECT_URI',
             'encryption_key' => 'GOOGLE_DRIVE_ENCRYPTION_KEY',
+            'service_account_json' => 'GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON',
             'platform_folder' => 'GOOGLE_DRIVE_PLATFORM_FOLDER'
         );
 
@@ -59,15 +60,39 @@ class JX_GoogleDriveConfig
         return (bool) $this->get('enabled', false);
     }
 
-    public function assertOAuthConfigured()
+    public function assertUserOAuthConfigured()
     {
-        foreach (array('client_id', 'client_secret', 'redirect_uri') as $key) {
+        foreach (array('client_id', 'client_secret', 'redirect_uri', 'encryption_key') as $key) {
             if ((string) $this->get($key, '') === '') {
                 throw new JX_GoogleDriveException(
-                    'Google Drive OAuth configuration is incomplete: ' . $key,
-                    'oauth_configuration_missing'
+                    'Google Drive user OAuth configuration is incomplete: ' . $key,
+                    'user_oauth_configuration_missing'
                 );
             }
+        }
+
+        return true;
+    }
+
+    public function assertPlatformServiceAccountConfigured()
+    {
+        $credentialFile = (string) $this->get('service_account_json', '');
+        if ($credentialFile === '' || !is_file($credentialFile) || !is_readable($credentialFile)) {
+            throw new JX_GoogleDriveException(
+                'Google Drive platform service-account JSON file is missing or unreadable.',
+                'platform_service_account_configuration_missing'
+            );
+        }
+
+        $credentials = json_decode(file_get_contents($credentialFile), true);
+        if (!is_array($credentials)
+            || empty($credentials['client_email'])
+            || empty($credentials['private_key'])
+            || empty($credentials['token_uri'])) {
+            throw new JX_GoogleDriveException(
+                'Google Drive platform service-account JSON is invalid.',
+                'platform_service_account_credentials_invalid'
+            );
         }
 
         return true;
