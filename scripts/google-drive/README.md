@@ -24,11 +24,14 @@ The host application supplies the authenticated user's ID and an active
 MySQLi connection:
 
 ```php
+// Session-bound helpers derive the user ID from $_SESSION['uid']:
+$authorizationUrl = $JamilXGoogleDrive->createUserAuthorizationUrl();
+// Callback: same authenticated session, after route-level CSRF/session checks.
+$result = $JamilXGoogleDrive->completeUserAuthorization($_GET);
+$JamilXGoogleDrive->disconnectCurrentUserDrive();
+
+// Advanced internal use only, with a trusted ID and MySQLi connection:
 $oauth = $JamilXGoogleDrive->userOAuth($mysqli);
-$authorizationUrl = $oauth->createAuthorizationUrl($currentUserId);
-// Callback: verify the same authenticated session before calling this.
-$result = $oauth->completeAuthorization($currentUserId, $_GET);
-$oauth->disconnect($currentUserId);
 
 // Platform service-account authentication:
 $platformAuth = $JamilXGoogleDrive->platformAuthentication();
@@ -64,11 +67,13 @@ $userDrive = $JamilXGoogleDrive->userDriveApiForCurrentUser();
 $platformDrive = $JamilXGoogleDrive->platformDriveApi();
 ```
 
-For OAuth initiation/callback and disconnect handlers, use
-`userOAuthForCurrentUser()` to obtain the OAuth manager and
-`currentUserId()` for the authenticated session identity. The route must
-still enforce login, CSRF protection on initiation, and same-session callback
-validation. The manager does not create public routes or bypass app
+For OAuth initiation, callback and disconnect handlers, prefer the
+session-bound `createUserAuthorizationUrl()`, `completeUserAuthorization()`
+and `disconnectCurrentUserDrive()` helpers. They derive the identity from
+`$_SESSION['uid']` rather than accepting a request-supplied user ID. The route
+must still enforce login, CSRF protection on initiation, and same-session
+callback validation. `userOAuthForCurrentUser()` is available for advanced
+flows that need direct access to the OAuth manager. The manager does not create public routes or bypass app
 authorization.
 
 Use `userDriveApi($mysqli, $userId)` only in controlled internal code where
