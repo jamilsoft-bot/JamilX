@@ -116,6 +116,7 @@ class JX_GoogleDriveApi
         if ($status < 200 || $status >= 300 || !is_array($decoded)) {
             throw new JX_GoogleDriveException($this->errorMessage($decoded, $status), 'google_api_request_rejected');
         }
+        return $decoded;
     }
 
     public function downloadFile($fileId, $destinationPath)
@@ -125,7 +126,10 @@ class JX_GoogleDriveApi
         if (!is_dir($directory) || !is_writable($directory)) {
             throw new InvalidArgumentException('The download destination directory must exist and be writable.');
         }
-        if (!function_exists('curl_init')) {\n            throw new JX_GoogleDriveException('The PHP cURL extension is required.', 'curl_unavailable');\n        }\n        $handle = fopen($destinationPath, 'wb');
+        if (!function_exists('curl_init')) {
+            throw new JX_GoogleDriveException('The PHP cURL extension is required.', 'curl_unavailable');
+        }
+        $handle = fopen($destinationPath, 'wb');
         if ($handle === false) {
             throw new InvalidArgumentException('Unable to open the download destination.');
         }
