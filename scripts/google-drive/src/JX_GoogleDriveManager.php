@@ -82,6 +82,7 @@ class JX_GoogleDriveManager
      */
     public function userOAuthForCurrentUser()
     {
+        $this->currentUserId();
         global $JX_db;
 
         if (!isset($JX_db) || !($JX_db instanceof mysqli)) {
@@ -92,6 +93,33 @@ class JX_GoogleDriveManager
         }
 
         return $this->userOAuth($JX_db);
+    }
+
+    /**
+     * Start User Drive OAuth for the signed-in JamilX user.
+     */
+    public function createUserAuthorizationUrl()
+    {
+        $userId = $this->currentUserId();
+        return $this->userOAuthForCurrentUser()->createAuthorizationUrl($userId);
+    }
+
+    /**
+     * Complete User Drive OAuth for the signed-in JamilX user.
+     */
+    public function completeUserAuthorization(array $query)
+    {
+        $userId = $this->currentUserId();
+        return $this->userOAuthForCurrentUser()->completeAuthorization($userId, $query);
+    }
+
+    /**
+     * Disconnect the signed-in JamilX user's own Google Drive account.
+     */
+    public function disconnectCurrentUserDrive()
+    {
+        $userId = $this->currentUserId();
+        return $this->userOAuthForCurrentUser()->disconnect($userId);
     }
 
     public function userDriveApi(mysqli $db, $userId)
