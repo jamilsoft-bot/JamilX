@@ -117,6 +117,13 @@ class JX_GoogleDriveConfig
             );
         }
 
+        if (isset($credentials['token_uri']) && $credentials['token_uri'] !== 'https://oauth2.googleapis.com/token') {
+            throw new JX_GoogleDriveException(
+                'The service-account token_uri must be the official Google OAuth token endpoint.',
+                'platform_service_account_token_uri_invalid'
+            );
+        }
+
         return true;
     }
 }
