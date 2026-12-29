@@ -2,50 +2,51 @@
 
 ## Loading
 
-The root `bootstrap.php` scans directories in `scripts/` and includes a
-matching `<directory>/<directory>.php` entry point. Google Drive follows
-that convention and does not require changes to the root bootstrap.
+The root `bootstrap.php` scans `scripts/` and includes
+`scripts/<name>/<name>.php`. Google Drive follows this convention without
+modifying core bootstrap files.
 
 ## Layers
 
-1. `JX_GoogleDriveManager`: public factory and configuration access.
+1. `JX_GoogleDriveManager`: public factories and configuration.
 2. Provider contexts: `JX_UserDrive` and `JX_PlatformDrive`.
-3. Shared configuration and exception types.
-4. Future user OAuth, service-account authentication, token handling,
-   Drive API client, file and folder services.
+3. Authentication: `JX_GoogleDriveOAuth` and
+   `JX_GoogleDriveServiceAccount`.
+4. Security and transport: AES-256-GCM credential encryption and a cURL
+   JSON/form HTTP client.
+5. Persistence: MySQLi repository for user OAuth credentials.
+6. Future Drive API client and file/folder services.
 
-## Identity boundaries
+## User Drive authentication
 
-User provider instances require a positive JamilX user ID. Platform provider
-instances use the fixed platform identity `jamilx`. Future credential lookup
-must always include both owner type and owner ID. A user token must never
-satisfy a platform request, and a platform service-account token must never
-satisfy a user request.
+Each JamilX user connects their own Google account through OAuth with the
+broad `https://www.googleapis.com/auth/drive` scope. Authorization state is
+random, stored in the PHP session, tied to the JamilX user ID, single-use and
+expires after ten minutes. The host application must require authentication
+for both the initiation and callback routes and must supply the current
+session user's ID, never an ID taken directly from an untrusted query string.
 
-## Authentication models
+Access and refresh tokens are encrypted using AES-256-GCM before persistence.
+The encryption key is deployment configuration and must be backed up
+separately. Token records are keyed by `owner_type=user` and the user ID.
+Access tokens refresh when near expiry. Disconnect revokes the refresh token
+where possible and deletes the local token record.
 
-### User Drive
+## Platform Drive authentication
 
-Each user connects their own Google account through OAuth using
-`https://www.googleapis.com/auth/drive`. The broad scope is intentional and
-supports operations across that user's Drive. User refresh tokens must be
-encrypted at rest and indexed by the JamilX user identity.
+The platform provider signs an RS256 service-account JWT and exchanges it
+for an OAuth access token. The token is scoped to
+`https://www.googleapis.com/auth/drive`. The service account's private key
+is read from a protected JSON credential file; it is not stored in the
+application database. The service account owns its own Drive identity and
+only sees files it owns or files explicitly shared with it.
 
-### JamilX Platform Drive
-
-The platform provider authenticates as a Google service account using a
-service-account JSON credential file and the same Drive API scope. The
-service account has its own Drive storage identity. It can also access folders
-or files explicitly shared with its service-account email.
-
-A service account does not automatically gain access to a human Google
-account's My Drive. Workspace domain-wide delegation, if ever needed, is a
-separate optional deployment design and is not assumed by this implementation.
+Domain-wide delegation is not enabled. Do not impersonate a human account
+unless a separate Workspace-specific design is approved and configured.
 
 ## Platform folder layout
 
-The platform provider will manage its own root folder, defaulting to
-`JamilX/`, with planned subfolders:
+The platform provider will manage a root folder, defaulting to `JamilX/`:
 
 ```text
 JamilX/
@@ -61,8 +62,14 @@ JamilX/
 └── system/
 ```
 
-## Phase 1 boundary
+## Database
 
-This phase establishes the directory, loading, configuration, public manager,
-provider identity and documentation. It does not implement OAuth callbacks,
-service-account JWT/token exchange, database schema, or Google API requests.
+The migration creates `google_drive_connections` with a unique owner-type
+and owner-ID pair. It stores only encrypted User Drive token payloads. The
+platform service account does not use this table.
+
+## Current boundary
+
+Phase 1 and Phase 2 establish the framework, provider identities and both
+authentication methods. Drive file/folder operations and integration routes
+remain later phases.
