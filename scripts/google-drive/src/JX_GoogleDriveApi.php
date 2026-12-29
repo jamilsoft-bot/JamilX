@@ -63,7 +63,7 @@ class JX_GoogleDriveApi
             throw new InvalidArgumentException('The upload source must be an existing readable file.');
         }
         $mimeType = trim((string) $mimeType);
-        if ($mimeType === '' || preg_match('/[\\r\\n]/', $mimeType)) {
+        if ($mimeType === '' || preg_match('/[\r\n]/', $mimeType)) {
             throw new InvalidArgumentException('A valid MIME type is required.');
         }
         $name = $name === null ? basename($localPath) : trim((string) $name);
