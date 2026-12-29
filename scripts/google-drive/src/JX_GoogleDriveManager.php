@@ -58,8 +58,40 @@ class JX_GoogleDriveManager
         return new JX_GoogleDriveApi($auth->getAccessToken());
     }
 
+    /**
+     * Create or reuse the standard JamilX folder tree in the service account's Drive.
+     * This is an explicit operation; it is never run during framework bootstrap.
+     */
+    public function initializePlatformStructure()
+    {
+        $provider = $this->platformDrive();
+        $provider->assertCredentialsConfigured();
+        $drive = $this->platformDriveApi();
+
+        $root = $drive->ensureFolder($provider->getRootFolderName());
+        $paths = array(
+            'backups' => array('backups'),
+            'backups.database' => array('backups', 'database'),
+            'backups.applications' => array('backups', 'applications'),
+            'storage' => array('storage'),
+            'storage.documents' => array('storage', 'documents'),
+            'storage.media' => array('storage', 'media'),
+            'exports' => array('exports'),
+            'imports' => array('imports'),
+            'temporary' => array('temporary'),
+            'system' => array('system')
+        );
+
+        $folders = array('root' => $root);
+        foreach ($paths as $key => $segments) {
+            $folders[$key] = $drive->ensureFolderPath($segments, $root['id']);
+        }
+
+        return $folders;
+    }
+
     public function version()
     {
-        return '0.3.0';
+        return '0.4.0';
     }
 }
