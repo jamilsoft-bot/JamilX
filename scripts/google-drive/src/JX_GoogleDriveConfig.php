@@ -71,6 +71,21 @@ class JX_GoogleDriveConfig
             }
         }
 
+        if (!function_exists('openssl_encrypt') || !function_exists('openssl_decrypt')) {
+            throw new JX_GoogleDriveException('The PHP OpenSSL extension is required.', 'openssl_unavailable');
+        }
+
+        if (!function_exists('curl_init')) {
+            throw new JX_GoogleDriveException('The PHP cURL extension is required.', 'curl_unavailable');
+        }
+
+        if (strlen((string) $this->get('encryption_key')) < 32) {
+            throw new JX_GoogleDriveException(
+                'GOOGLE_DRIVE_ENCRYPTION_KEY must contain at least 32 characters.',
+                'encryption_key_too_short'
+            );
+        }
+
         return true;
     }
 
@@ -81,6 +96,13 @@ class JX_GoogleDriveConfig
             throw new JX_GoogleDriveException(
                 'Google Drive platform service-account JSON file is missing or unreadable.',
                 'platform_service_account_configuration_missing'
+            );
+        }
+
+        if (!function_exists('openssl_sign') || !function_exists('curl_init')) {
+            throw new JX_GoogleDriveException(
+                'The PHP OpenSSL and cURL extensions are required for service-account authentication.',
+                'platform_auth_extensions_missing'
             );
         }
 
