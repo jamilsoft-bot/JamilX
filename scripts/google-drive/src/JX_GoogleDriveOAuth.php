@@ -22,10 +22,7 @@ class JX_GoogleDriveOAuth
         $this->config->assertUserOAuthConfigured();
         $this->assertSession();
 
-        $userId = (int) $userId;
-        if ($userId < 1) {
-            throw new InvalidArgumentException('A valid JamilX user ID is required.');
-        }
+        $userId = $this->normalizeUserId($userId);
 
         $state = bin2hex(random_bytes(32));
         $_SESSION['jx_google_drive_oauth_state'][$userId] = array(
@@ -51,7 +48,7 @@ class JX_GoogleDriveOAuth
         $this->config->assertUserOAuthConfigured();
         $this->assertSession();
 
-        $userId = (int) $userId;
+        $userId = $this->normalizeUserId($userId);
         $stored = isset($_SESSION['jx_google_drive_oauth_state'][$userId])
             ? $_SESSION['jx_google_drive_oauth_state'][$userId]
             : null;
@@ -67,7 +64,7 @@ class JX_GoogleDriveOAuth
         }
 
         if (!empty($query['error'])) {
-            throw new JX_GoogleDriveException('Google authorization was not granted: ' . (string) $query['error'], 'oauth_access_denied');
+            throw new JX_GoogleDriveException('Google authorization was not granted.', 'oauth_access_denied');
         }
 
         if (empty($query['code'])) {
@@ -103,6 +100,7 @@ class JX_GoogleDriveOAuth
     public function getAccessToken($userId)
     {
         $this->assertEnabled();
+        $userId = $this->normalizeUserId($userId);
         $token = $this->tokens->getUserToken($userId);
         if (!is_array($token)) {
             throw new JX_GoogleDriveException('This user has not connected Google Drive.', 'user_drive_not_connected');
@@ -136,6 +134,7 @@ class JX_GoogleDriveOAuth
     public function disconnect($userId)
     {
         $this->assertEnabled();
+        $userId = $this->normalizeUserId($userId);
         $token = $this->tokens->getUserToken($userId);
         if (is_array($token)) {
             $revoke = !empty($token['refresh_token']) ? $token['refresh_token'] : $token['access_token'];
@@ -149,6 +148,15 @@ class JX_GoogleDriveOAuth
         }
 
         return $this->tokens->disconnectUser($userId);
+    }
+
+    private function normalizeUserId($userId)
+    {
+        if (!is_numeric($userId) || (int) $userId < 1) {
+            throw new InvalidArgumentException('A valid JamilX user ID is required.');
+        }
+
+        return (int) $userId;
     }
 
     private function assertEnabled()
