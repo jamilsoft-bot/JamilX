@@ -33,6 +33,10 @@ $oauth->disconnect($currentUserId);
 // Platform service-account authentication:
 $platformAuth = $JamilXGoogleDrive->platformAuthentication();
 $platformAccessToken = $platformAuth->getAccessToken();
+
+// Explicitly create or reuse the standard platform folder tree:
+$folders = $JamilXGoogleDrive->initializePlatformStructure();
+$databaseBackupFolderId = $folders['backups.database']['id'];
 ```
 
 Do not accept a user ID from an untrusted request parameter. Derive it from
@@ -84,8 +88,12 @@ $copy = $platformDrive->copyFile($file['id'], 'backup-copy.sql', $anotherFolderI
 $platformDrive->deleteFile($file['id']);
 ```
 
-Available methods: `listFiles`, `getFile`, `createFolder`, `uploadFile`,
-`downloadFile`, `updateFile`, `moveFile`, `copyFile`, and `deleteFile`.
+Available methods: `listFiles`, `getFile`, `createFolder`, `ensureFolder`,
+`ensureFolderPath`, `uploadFile`, `downloadFile`, `updateFile`,
+`moveFile`, `copyFile`, and `deleteFile`. The manager's
+`initializePlatformStructure()` method creates or reuses the standard
+JamilX folder tree and returns folder metadata keyed by path. It runs only
+when explicitly called, never during bootstrap.
 Downloads refuse to overwrite an existing local destination. List results expose
 Google's `nextPageToken`; pass it as `pageToken` to retrieve the next page.
 Downloads write directly to a caller-selected local path and refuse to
