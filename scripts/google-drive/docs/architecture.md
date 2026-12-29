@@ -8,8 +8,8 @@ modifying core bootstrap files.
 
 ## Layers
 
-1. `JX_GoogleDriveManager`: public factories, configuration and explicit
-   platform folder initialization.
+1. `JX_GoogleDriveManager`: request-wide framework entry point, provider factories,
+   current-session user resolution, configuration gate and explicit platform folder initialization.
 2. Provider contexts: `JX_UserDrive` and `JX_PlatformDrive`.
 3. Authentication: `JX_GoogleDriveOAuth` and
    `JX_GoogleDriveServiceAccount`.
@@ -74,8 +74,21 @@ The migration creates `google_drive_connections` with a unique owner-type
 and owner-ID pair. It stores only encrypted User Drive token payloads. The
 platform service account does not use this table.
 
-## Current boundary
+## Framework integration
 
-Phases 1–4 establish the framework, provider identities, authentication,
-Drive file/folder operations and the explicit platform folder tree.
-Framework routes/UI integrations remain a later phase.
+The script bootstrap loads the manager once as `$JamilXGoogleDrive`, making
+it available to Services, Actions, Prototypes and installed Apps for the
+current request. The manager exposes `userDriveApiForCurrentUser()`, which
+resolves the authenticated JamilX identity from `$_SESSION['uid']` and uses
+the framework's `$JX_db` MySQLi connection. This avoids repeating session and
+database lookup logic across components and prevents a request parameter
+from selecting another user's Drive.
+
+`platformDriveApi()` remains a separate service-account factory. No token,
+provider or file operation is shared between the two identities. All
+credential and API entry points fail closed unless `GOOGLE_DRIVE_ENABLED=true`.
+
+The manager does not add public routes, controllers, UI, or application-level
+file authorization. Host routes must enforce authentication and CSRF
+protection, and each component remains responsible for deciding whether its
+current user may access a given file or folder.
