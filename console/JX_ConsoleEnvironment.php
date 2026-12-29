@@ -25,9 +25,22 @@ class JX_ConsoleEnvironment
         if ($overrideEnv !== null) {
             $this->data['MODE'] = $overrideEnv;
         }
+
         foreach ($this->data as $key => $value) {
+            // Keep structured INI sections/arrays available in $_ENV, but never
+            // pass them to putenv(), which accepts scalar strings only.
             $_ENV[$key] = $value;
-            putenv($key . '=' . $value);
+            if (is_array($value) || is_object($value)) {
+                continue;
+            }
+
+            if (is_bool($value)) {
+                $value = $value ? '1' : '0';
+            } elseif ($value === null) {
+                $value = '';
+            }
+
+            putenv($key . '=' . (string) $value);
         }
     }
 
