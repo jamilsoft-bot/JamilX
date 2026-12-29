@@ -6,15 +6,26 @@ Google Drive is implemented as a native JamilX script sub-framework under
 
 ## Providers
 
-- **User Drive**: operates under an individual JamilX user's Google OAuth
-  authorization. The selected access model is broad Drive access
+- **User Drive**: each JamilX user authorizes their own Google account through
+  OAuth. The selected access model is broad Drive access
   (`https://www.googleapis.com/auth/drive`).
-- **JamilX Platform Drive**: operates under a separately authorized Google
-  account owned by the JamilX platform operator.
+- **JamilX Platform Drive**: uses a Google service account and its dedicated
+  JSON credentials. It does not use the platform operator's personal Google
+  OAuth connection.
 
-The providers share a configuration and future API client layer. Their
-identity, token records, and file operations must remain isolated. There is
-no implicit fallback between providers.
+The providers have separate identities, credentials and file operations.
+User credentials must never be used for platform operations, and service
+account credentials must never be used for a user's Drive. There is no
+implicit fallback between providers.
+
+## Important service-account storage boundary
+
+The platform provider accesses the Drive owned by, or explicitly shared with,
+the configured Google service account. It does not automatically access the
+platform operator's personal My Drive. If a folder in another Google account
+must be accessed, that folder must be explicitly shared with the service
+account, or an eligible Google Workspace domain-wide delegation design must
+be configured separately.
 
 ## Initial API
 
@@ -24,22 +35,24 @@ $platformDrive = $JamilXGoogleDrive->platformDrive();
 ```
 
 Phase 1 provides the sub-framework entry point, configuration foundation,
-provider identities, and manager. OAuth, persistence, and remote file
-operations are intentionally not implemented in this phase.
+provider identities, and manager. OAuth, service-account token exchange,
+persistence, and remote file operations are not implemented in this phase.
 
 ## Configuration
 
 The following environment keys are recognized:
 
 - `GOOGLE_DRIVE_ENABLED`
-- `GOOGLE_DRIVE_CLIENT_ID`
-- `GOOGLE_DRIVE_CLIENT_SECRET`
-- `GOOGLE_DRIVE_REDIRECT_URI`
-- `GOOGLE_DRIVE_ENCRYPTION_KEY`
-- `GOOGLE_DRIVE_PLATFORM_FOLDER`
+- `GOOGLE_DRIVE_CLIENT_ID` — user OAuth client
+- `GOOGLE_DRIVE_CLIENT_SECRET` — user OAuth client
+- `GOOGLE_DRIVE_REDIRECT_URI` — user OAuth callback
+- `GOOGLE_DRIVE_ENCRYPTION_KEY` — encryption key for stored user tokens
+- `GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON` — absolute path to the service-account JSON file
+- `GOOGLE_DRIVE_PLATFORM_FOLDER` — root folder name in the service account's Drive
 
-Keep secrets outside source control. The integration is disabled by default
-until explicitly configured.
+Keep the service-account JSON file and OAuth secrets outside source control
+and outside publicly served directories. The integration is disabled by
+default until explicitly configured.
 
 ## Compatibility
 
