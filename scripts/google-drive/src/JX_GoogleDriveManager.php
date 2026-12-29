@@ -36,8 +36,30 @@ class JX_GoogleDriveManager
         return new JX_GoogleDriveServiceAccount($this->config);
     }
 
+    /**
+     * Return an API client scoped to the connected user's own Drive.
+     */
+    public function userDriveApi(mysqli $db, $userId)
+    {
+        $provider = $this->userDrive($userId);
+        $provider->assertCredentialsConfigured();
+        $oauth = $this->userOAuth($db);
+        return new JX_GoogleDriveApi($oauth->getAccessToken($userId));
+    }
+
+    /**
+     * Return an API client scoped to the JamilX service account's Drive.
+     */
+    public function platformDriveApi()
+    {
+        $provider = $this->platformDrive();
+        $provider->assertCredentialsConfigured();
+        $auth = $this->platformAuthentication();
+        return new JX_GoogleDriveApi($auth->getAccessToken());
+    }
+
     public function version()
     {
-        return '0.2.0';
+        return '0.3.0';
     }
 }
