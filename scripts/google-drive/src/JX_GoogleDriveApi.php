@@ -62,6 +62,10 @@ class JX_GoogleDriveApi
         if (!is_file($localPath) || !is_readable($localPath)) {
             throw new InvalidArgumentException('The upload source must be an existing readable file.');
         }
+        $mimeType = trim((string) $mimeType);
+        if ($mimeType === '' || preg_match('/[\\r\\n]/', $mimeType)) {
+            throw new InvalidArgumentException('A valid MIME type is required.');
+        }
         $name = $name === null ? basename($localPath) : trim((string) $name);
         if ($name === '') {
             throw new InvalidArgumentException('A file name is required.');
@@ -126,6 +130,9 @@ class JX_GoogleDriveApi
         if (!is_dir($directory) || !is_writable($directory)) {
             throw new InvalidArgumentException('The download destination directory must exist and be writable.');
         }
+        if (file_exists($destinationPath)) {
+            throw new InvalidArgumentException('The download destination already exists; choose a new path to avoid overwriting data.');
+        }
         if (!function_exists('curl_init')) {
             throw new JX_GoogleDriveException('The PHP cURL extension is required.', 'curl_unavailable');
         }
@@ -157,6 +164,55 @@ class JX_GoogleDriveApi
             );
         }
         return array('path' => $destinationPath, 'bytes' => filesize($destinationPath));
+    }
+
+    /**
+     * Move a file or folder to a new parent folder.
+     */
+    public function moveFile($fileId, $newParentId)
+    {
+        $this->assertId($fileId);
+        $this->assertId($newParentId);
+        $current = $this->getFile($fileId, 'id,parents');
+        $query = array(
+            'addParents' => (string) $newParentId,
+            'fields' => 'id,name,mimeType,parents,webViewLink,trashed'
+        );
+        if (!empty($current['parents'])) {
+            $query['removeParents'] = implode(',', $current['parents']);
+        }
+        return $this->request(
+            'PATCH',
+            'https://www.googleapis.com/drive/v3/files/' . rawurlencode($fileId),
+            $query,
+            array()
+        );
+    }
+
+    /**
+     * Create a copy of an existing Drive file.
+     */
+    public function copyFile($fileId, $newName = null, $parentId = null)
+    {
+        $this->assertId($fileId);
+        $metadata = array();
+        if ($newName !== null) {
+            $newName = trim((string) $newName);
+            if ($newName === '') {
+                throw new InvalidArgumentException('A copy name cannot be empty.');
+            }
+            $metadata['name'] = $newName;
+        }
+        if ($parentId !== null && $parentId !== '') {
+            $this->assertId($parentId);
+            $metadata['parents'] = array((string) $parentId);
+        }
+        return $this->request(
+            'POST',
+            'https://www.googleapis.com/drive/v3/files/' . rawurlencode($fileId) . '/copy',
+            array('fields' => 'id,name,mimeType,size,parents,webViewLink'),
+            $metadata
+        );
     }
 
     public function updateFile($fileId, array $metadata)
