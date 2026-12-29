@@ -20,8 +20,8 @@ enabled or assumed.
 
 ## Authentication
 
-The host application supplies the authenticated user's ID and an active
-MySQLi connection:
+The framework resolves the authenticated user from its active session and
+uses the shared MySQLi connection for User Drive token storage:
 
 ```php
 // Session-bound helpers derive the user ID from $_SESSION['uid']:
@@ -73,8 +73,8 @@ and `disconnectCurrentUserDrive()` helpers. They derive the identity from
 `$_SESSION['uid']` rather than accepting a request-supplied user ID. The route
 must still enforce login, CSRF protection on initiation, and same-session
 callback validation. `userOAuthForCurrentUser()` is available for advanced
-flows that need direct access to the OAuth manager. The manager does not create public routes or bypass app
-authorization.
+flows that need direct access to the OAuth manager. The manager does not
+create public routes or bypass app authorization.
 
 Use `userDriveApi($mysqli, $userId)` only in controlled internal code where
 both values have already been resolved from trusted application context.
