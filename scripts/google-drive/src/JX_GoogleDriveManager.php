@@ -137,6 +137,7 @@ class JX_GoogleDriveManager
      */
     public function userDriveApiForCurrentUser()
     {
+        $userId = $this->currentUserId();
         global $JX_db;
 
         if (!isset($JX_db) || !($JX_db instanceof mysqli)) {
@@ -146,7 +147,6 @@ class JX_GoogleDriveManager
             );
         }
 
-        $userId = $this->currentUserId();
         return $this->userDriveApi($JX_db, $userId);
     }
 
