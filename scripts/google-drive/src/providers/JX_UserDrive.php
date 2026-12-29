@@ -20,4 +20,9 @@ class JX_UserDrive extends JX_GoogleDriveProvider
     {
         return 'https://www.googleapis.com/auth/drive';
     }
+
+    public function assertCredentialsConfigured()
+    {
+        return $this->config->assertUserOAuthConfigured();
+    }
 }
