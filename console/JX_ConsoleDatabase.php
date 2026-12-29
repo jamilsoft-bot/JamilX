@@ -27,12 +27,12 @@ class JX_ConsoleDatabase
     {
         $required = ['DB_HOST', 'DB_USER', 'DB_PASS', 'DB_NAME'];
         foreach ($required as $key) {
-            if (!array_key_exists($key, $this->config) || $this->config[$key] === null) {
+            if (!array_key_exists($key, $this->config)) {
                 throw new JX_ConsoleException('Database configuration missing: ' . $key, 2);
             }
 
-            // An empty DB_PASS is valid for local XAMPP/MySQL installations.
-            if ($key !== 'DB_PASS' && $this->config[$key] === '') {
+            // An empty or null DB_PASS is valid for local XAMPP/MySQL installations.
+            if ($key !== 'DB_PASS' && ($this->config[$key] === null || $this->config[$key] === '')) {
                 throw new JX_ConsoleException('Database configuration missing: ' . $key, 2);
             }
         }
@@ -40,7 +40,7 @@ class JX_ConsoleDatabase
         $db = @new mysqli(
             $this->config['DB_HOST'],
             $this->config['DB_USER'],
-            (string) $this->config['DB_PASS'],
+            (string) ($this->config['DB_PASS'] ?? ''),
             $this->config['DB_NAME']
         );
 
