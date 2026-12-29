@@ -14,6 +14,26 @@ class JX_GoogleDriveManager
         return $this->config;
     }
 
+    public function isEnabled()
+    {
+        return $this->config->isEnabled();
+    }
+
+    /**
+     * Fail closed until the integration is explicitly enabled in deployment config.
+     */
+    public function assertEnabled()
+    {
+        if (!$this->isEnabled()) {
+            throw new JX_GoogleDriveException(
+                'Google Drive integration is disabled. Set GOOGLE_DRIVE_ENABLED=true to enable it.',
+                'google_drive_disabled'
+            );
+        }
+
+        return true;
+    }
+
     public function userDrive($userId)
     {
         return new JX_UserDrive($this->config, $userId);
@@ -26,21 +46,57 @@ class JX_GoogleDriveManager
 
     public function userOAuth(mysqli $db)
     {
+        $this->assertEnabled();
         $crypto = new JX_GoogleDriveCrypto($this->config->get('encryption_key'));
         $repository = new JX_GoogleDriveTokenRepository($db, $crypto);
         return new JX_GoogleDriveOAuth($this->config, $repository);
     }
 
-    public function platformAuthentication()
+    /**
+     * Resolve the signed-in JamilX user from the standard session.
+     * Never pass a user ID taken directly from a request parameter.
+     */
+    public function currentUserId()
     {
-        return new JX_GoogleDriveServiceAccount($this->config);
+        if (session_status() !== PHP_SESSION_ACTIVE || !isset($_SESSION['uid'])) {
+            throw new JX_GoogleDriveException(
+                'An authenticated JamilX user session is required.',
+                'authenticated_user_required'
+            );
+        }
+
+        $userId = $_SESSION['uid'];
+        if (!is_numeric($userId) || (int) $userId < 1) {
+            throw new JX_GoogleDriveException(
+                'The current JamilX session does not contain a valid user ID.',
+                'invalid_authenticated_user'
+            );
+        }
+
+        return (int) $userId;
     }
 
     /**
-     * Return an API client scoped to the connected user's own Drive.
+     * Framework convenience factory for the signed-in user's own Drive.
+     * Uses JamilX's shared MySQLi connection and authenticated session.
      */
+    public function userOAuthForCurrentUser()
+    {
+        global $JX_db;
+
+        if (!isset($JX_db) || !($JX_db instanceof mysqli)) {
+            throw new JX_GoogleDriveException(
+                'The JamilX MySQLi connection is not available.',
+                'database_connection_unavailable'
+            );
+        }
+
+        return $this->userOAuth($JX_db);
+    }
+
     public function userDriveApi(mysqli $db, $userId)
     {
+        $this->assertEnabled();
         $provider = $this->userDrive($userId);
         $provider->assertCredentialsConfigured();
         $oauth = $this->userOAuth($db);
@@ -48,10 +104,36 @@ class JX_GoogleDriveManager
     }
 
     /**
+     * Framework convenience factory for the signed-in user's own Drive.
+     * User identity comes from $_SESSION['uid'], never from caller input.
+     */
+    public function userDriveApiForCurrentUser()
+    {
+        global $JX_db;
+
+        if (!isset($JX_db) || !($JX_db instanceof mysqli)) {
+            throw new JX_GoogleDriveException(
+                'The JamilX MySQLi connection is not available.',
+                'database_connection_unavailable'
+            );
+        }
+
+        $userId = $this->currentUserId();
+        return $this->userDriveApi($JX_db, $userId);
+    }
+
+    public function platformAuthentication()
+    {
+        $this->assertEnabled();
+        return new JX_GoogleDriveServiceAccount($this->config);
+    }
+
+    /**
      * Return an API client scoped to the JamilX service account's Drive.
      */
     public function platformDriveApi()
     {
+        $this->assertEnabled();
         $provider = $this->platformDrive();
         $provider->assertCredentialsConfigured();
         $auth = $this->platformAuthentication();
@@ -64,6 +146,7 @@ class JX_GoogleDriveManager
      */
     public function initializePlatformStructure()
     {
+        $this->assertEnabled();
         $provider = $this->platformDrive();
         $provider->assertCredentialsConfigured();
         $drive = $this->platformDriveApi();
@@ -92,6 +175,6 @@ class JX_GoogleDriveManager
 
     public function version()
     {
-        return '0.4.0';
+        return '0.5.0';
     }
 }
