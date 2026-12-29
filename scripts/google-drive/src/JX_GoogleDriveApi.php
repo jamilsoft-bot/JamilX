@@ -41,6 +41,59 @@ class JX_GoogleDriveApi
         ));
     }
 
+
+    /**
+     * Find a folder by exact name under a parent, or create it if absent.
+     * A null parent means the service account's Drive root.
+     */
+    public function ensureFolder($name, $parentId = null)
+    {
+        $name = trim((string) $name);
+        if ($name === '') {
+            throw new InvalidArgumentException('A folder name is required.');
+        }
+        if ($parentId !== null && $parentId !== '') {
+            $this->assertId($parentId);
+        }
+
+        $escapedName = str_replace(array('\\\\', "'"), array('\\\\\\\\', "\\\\'"), $name);
+        $query = "name = '" . $escapedName . "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+        $query .= $parentId === null || $parentId === ''
+            ? " and 'root' in parents"
+            : " and '" . str_replace("'", "\\\\'", (string) $parentId) . "' in parents";
+
+        $result = $this->listFiles(array(
+            'q' => $query,
+            'pageSize' => 100,
+            'orderBy' => 'name',
+            'fields' => 'files(id,name,mimeType,parents,webViewLink)'
+        ));
+        if (!empty($result['files'])) {
+            return $result['files'][0];
+        }
+
+        return $this->createFolder($name, $parentId);
+    }
+
+    /**
+     * Ensure a sequence of nested folders and return the final folder metadata.
+     */
+    public function ensureFolderPath(array $segments)
+    {
+        if (!$segments) {
+            throw new InvalidArgumentException('At least one folder path segment is required.');
+        }
+
+        $parentId = null;
+        $folder = null;
+        foreach ($segments as $segment) {
+            $folder = $this->ensureFolder($segment, $parentId);
+            $parentId = $folder['id'];
+        }
+
+        return $folder;
+    }
+
     public function createFolder($name, $parentId = null)
     {
         $name = trim((string) $name);
@@ -86,13 +139,13 @@ class JX_GoogleDriveApi
             throw new InvalidArgumentException('Unable to read the upload source file.');
         }
         $boundary = 'jx_drive_' . bin2hex(random_bytes(12));
-        $body = '--' . $boundary . "\\r\\n"
-            . "Content-Type: application/json; charset=UTF-8\\r\\n\\r\\n"
-            . json_encode($metadata) . "\\r\\n"
-            . '--' . $boundary . "\\r\\n"
-            . 'Content-Type: ' . (string) $mimeType . "\\r\\n\\r\\n"
-            . $fileBytes . "\\r\\n"
-            . '--' . $boundary . "--\\r\\n";
+        $body = '--' . $boundary . "\r\n"
+            . "Content-Type: application/json; charset=UTF-8\r\n\r\n"
+            . json_encode($metadata) . "\r\n"
+            . '--' . $boundary . "\r\n"
+            . 'Content-Type: ' . (string) $mimeType . "\r\n\r\n"
+            . $fileBytes . "\r\n"
+            . '--' . $boundary . "--\r\n";
 
         $curl = curl_init('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size,parents,webViewLink');
         curl_setopt_array($curl, array(
