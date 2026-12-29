@@ -80,9 +80,11 @@ The script bootstrap loads the manager once as `$JamilXGoogleDrive`, making
 it available to Services, Actions, Prototypes and installed Apps for the
 current request. The manager exposes `userDriveApiForCurrentUser()`, which
 resolves the authenticated JamilX identity from `$_SESSION['uid']` and uses
-the framework's `$JX_db` MySQLi connection. This avoids repeating session and
-database lookup logic across components and prevents a request parameter
-from selecting another user's Drive.
+the framework's `$JX_db` MySQLi connection. OAuth convenience methods
+`createUserAuthorizationUrl()`, `completeUserAuthorization()` and
+`disconnectCurrentUserDrive()` likewise derive the user identity from the
+active session. These helpers avoid repeating identity lookup logic across
+components and prevent request parameters from selecting another user's Drive.
 
 `platformDriveApi()` remains a separate service-account factory. No token,
 provider or file operation is shared between the two identities. All
