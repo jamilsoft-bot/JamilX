@@ -9,7 +9,7 @@ class JX_PlatformDrive extends JX_GoogleDriveProvider
 
     public function getAuthorizationMode()
     {
-        return 'platform_oauth';
+        return 'service_account';
     }
 
     public function getRequiredScope()
@@ -20,5 +20,10 @@ class JX_PlatformDrive extends JX_GoogleDriveProvider
     public function getRootFolderName()
     {
         return (string) $this->config->get('platform_folder', 'JamilX');
+    }
+
+    public function assertCredentialsConfigured()
+    {
+        return $this->config->assertPlatformServiceAccountConfigured();
     }
 }
