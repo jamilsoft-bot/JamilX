@@ -18,6 +18,7 @@ require_once JX_GOOGLE_DRIVE_PATH . '/src/JX_GoogleDriveServiceAccount.php';
 require_once JX_GOOGLE_DRIVE_PATH . '/src/providers/JX_GoogleDriveProvider.php';
 require_once JX_GOOGLE_DRIVE_PATH . '/src/providers/JX_UserDrive.php';
 require_once JX_GOOGLE_DRIVE_PATH . '/src/providers/JX_PlatformDrive.php';
+require_once JX_GOOGLE_DRIVE_PATH . '/src/JX_GoogleDriveApi.php';
 require_once JX_GOOGLE_DRIVE_PATH . '/src/JX_GoogleDriveManager.php';
 
 if (!isset($JamilXGoogleDrive)) {
