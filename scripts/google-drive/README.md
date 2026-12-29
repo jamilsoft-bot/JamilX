@@ -18,24 +18,16 @@ personal My Drive. A folder owned by another account must be explicitly shared
 with the service-account email. Workspace domain-wide delegation is not
 enabled or assumed.
 
-## Phase 2 authentication API
+## Authentication
 
-The host application supplies its authenticated user's ID and an active
+The host application supplies the authenticated user's ID and an active
 MySQLi connection:
 
 ```php
 $oauth = $JamilXGoogleDrive->userOAuth($mysqli);
-
-// Start the redirect from an authenticated, CSRF-protected application route.
 $authorizationUrl = $oauth->createAuthorizationUrl($currentUserId);
-
-// In the registered callback route, after verifying the same logged-in user:
+// Callback: verify the same authenticated session before calling this.
 $result = $oauth->completeAuthorization($currentUserId, $_GET);
-
-// Retrieve a valid access token (refreshes it when necessary).
-$accessToken = $oauth->getAccessToken($currentUserId);
-
-// Disconnect and revoke the Google grant where possible.
 $oauth->disconnect($currentUserId);
 
 // Platform service-account authentication:
@@ -46,6 +38,59 @@ $platformAccessToken = $platformAuth->getAccessToken();
 Do not accept a user ID from an untrusted request parameter. Derive it from
 the host application's authenticated session. The OAuth callback must remain
 on the same authenticated session that initiated the flow.
+
+## Phase 3 file and folder operations
+
+The API client is bound to one provider access token. Use the appropriate
+factory; never pass a User Drive token to the platform client or vice versa.
+
+```php
+// Connected user's personal Google Drive:
+$userDrive = $JamilXGoogleDrive->userDriveApi($mysqli, $currentUserId);
+
+// JamilX service account's own Google Drive:
+$platformDrive = $JamilXGoogleDrive->platformDriveApi();
+
+// List files (pass q/pageToken to filter or paginate):
+$page = $userDrive->listFiles(array(
+    'q' => "trashed = false",
+    'pageSize' => 100
+));
+
+// Create a folder, optionally inside a parent folder:
+$folder = $platformDrive->createFolder('backups');
+
+// Upload a local file:
+$file = $platformDrive->uploadFile(
+    '/private/exports/database.sql',
+    'database.sql',
+    'application/sql',
+    $folder['id']
+);
+
+// Read metadata and download file bytes to a local path:
+$metadata = $platformDrive->getFile($file['id']);
+$download = $platformDrive->downloadFile($file['id'], '/private/downloads/database.sql');
+
+// Rename/update metadata or move to trash:
+$platformDrive->updateFile($file['id'], array('name' => 'backup-latest.sql'));
+$platformDrive->updateFile($file['id'], array('trashed' => true));
+
+// Permanently delete (irreversible):
+$platformDrive->deleteFile($file['id']);
+```
+
+Available methods: `listFiles`, `getFile`, `createFolder`, `uploadFile`,
+`downloadFile`, `updateFile`, and `deleteFile`. List results expose
+Google's `nextPageToken`; pass it as `pageToken` to retrieve the next page.
+Downloads write directly to a caller-selected local path. The destination
+directory must already exist and be writable. Uploads currently use multipart
+upload and are intended for ordinary files; resumable uploads are a later phase.
+
+Google Drive API query strings are passed through as the `q` option. Escape
+literal values according to Google's Drive query syntax. Treat IDs, names,
+and paths received from users as untrusted input and validate authorization
+at the host-application layer before operating on a file.
 
 ## Database
 
@@ -83,15 +128,11 @@ Enable the Google Drive API in the Google Cloud project. Configure the OAuth
 consent screen and exact redirect URI. The broad Drive scope is sensitive and
 may require Google's verification before public distribution.
 
-## Requirements
+## Requirements and current limits
 
 PHP with MySQLi, cURL and OpenSSL extensions. No Composer dependency is added.
-
-## Phase 2 boundary
-
-Implemented: OAuth URL generation, session-bound state validation, code
-exchange, account email lookup, encrypted user token persistence, refresh,
-disconnect/revocation, and service-account JWT bearer token exchange.
-
-Not yet implemented: Drive file/folder operations, shared-drive support,
-resumable uploads, token cache across requests, and framework-level routes/UI.
+Shared-drive-specific behavior, resumable/chunked uploads, export of Google
+Workspace-native documents, framework routes/UI, and cross-request service
+account token caching are not implemented yet. The caller must enforce
+application-level authorization and must not expose service-account files or
+tokens to browsers.
